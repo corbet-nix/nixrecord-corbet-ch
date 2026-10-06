@@ -16,11 +16,13 @@ let
   cfg = config.nixrecord;
   cat = import ../lib/nixrecord.nix { };
 
-  mkGroup = what: table: lib.mkOption {
-    type = lib.types.listOf (lib.types.enum (lib.attrNames table));
-    default = [ ];
-    description = "Which ${what} to install. Available: ${lib.concatStringsSep ", " (lib.attrNames table)}.";
-  };
+  mkGroup =
+    what: table:
+    lib.mkOption {
+      type = lib.types.listOf (lib.types.enum (lib.attrNames table));
+      default = [ ];
+      description = "Which ${what} to install. Available: ${lib.concatStringsSep ", " (lib.attrNames table)}.";
+    };
 
   selected = lib.flatten [
     (map (k: cat.capture.${k}) cfg.capture)
@@ -89,13 +91,13 @@ in
 
   config = {
     nixrecord.selected = selected;
-    nixrecord.archPackages =
-      lib.unique (map (t: t.arch) (lib.filter (t: !(t.aur or false)) selected));
-    nixrecord.aurPackages =
-      lib.unique (map (t: t.arch) (lib.filter (t: t.aur or false) selected));
-    nixrecord.nixosPackages =
-      lib.unique (map (t: t.nixpkgs) (lib.filter (t: t.nixpkgs != null) selected));
-    nixrecord.unavailableOnNixos =
-      lib.unique (map (t: t.arch) (lib.filter (t: t.nixpkgs == null) selected));
+    nixrecord.archPackages = lib.unique (map (t: t.arch) (lib.filter (t: !(t.aur or false)) selected));
+    nixrecord.aurPackages = lib.unique (map (t: t.arch) (lib.filter (t: t.aur or false) selected));
+    nixrecord.nixosPackages = lib.unique (
+      map (t: t.nixpkgs) (lib.filter (t: t.nixpkgs != null) selected)
+    );
+    nixrecord.unavailableOnNixos = lib.unique (
+      map (t: t.arch) (lib.filter (t: t.nixpkgs == null) selected)
+    );
   };
 }

@@ -10,20 +10,24 @@
 # `modules/catalogue.nix` on its own (it is a plain module, not a flake output), so nothing catches
 # that regression without a check that imports and evaluates it directly, the same reason
 # checks/config-rendering.nix exists for `home/nixrecord.nix`.
-{ pkgs, lib ? pkgs.lib }:
+{
+  pkgs,
+  lib ? pkgs.lib,
+}:
 let
   cat = import ../lib/nixrecord.nix { };
 
-  evaluated = (lib.evalModules {
-    modules = [
-      ../modules/catalogue.nix
-      {
-        nixrecord.capture = lib.attrNames cat.capture;
-        nixrecord.control = lib.attrNames cat.control;
-        nixrecord.edit = lib.attrNames cat.edit;
-      }
-    ];
-  }).config.nixrecord;
+  evaluated =
+    (lib.evalModules {
+      modules = [
+        ../modules/catalogue.nix
+        {
+          nixrecord.capture = lib.attrNames cat.capture;
+          nixrecord.control = lib.attrNames cat.control;
+          nixrecord.edit = lib.attrNames cat.edit;
+        }
+      ];
+    }).config.nixrecord;
 
   expectedSelectedCount =
     lib.length (lib.attrNames cat.capture)
@@ -54,9 +58,10 @@ let
 
   failed = lib.attrNames (lib.filterAttrs (_: passed: !passed) results);
 in
-if failed == [ ]
-then pkgs.emptyFile
-else throw ''
-  nixrecord: catalogue-resolution check failed. Failing assertions:
-  ${lib.concatMapStringsSep "\n" (f: "  - ${f}") failed}
-''
+if failed == [ ] then
+  pkgs.emptyFile
+else
+  throw ''
+    nixrecord: catalogue-resolution check failed. Failing assertions:
+    ${lib.concatMapStringsSep "\n" (f: "  - ${f}") failed}
+  ''

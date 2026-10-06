@@ -12,33 +12,41 @@
 # `environment.systemPackages` does. `tryEval` turns that from a hard failure of the whole system
 # evaluation into a skip + a warning: lib/nixrecord.nix is a data table, edited far less carefully
 # than code, and a single stale mapping in it should not be able to take a host down.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.nixrecord;
 
   named = lib.filter (t: t.nixpkgs != null) cfg.selected;
 
-  evaluated = map
-    (t: {
-      inherit t;
-      try = builtins.tryEval (builtins.seq (lib.getAttrFromPath (lib.splitString "." t.nixpkgs) pkgs) true);
-    })
-    named;
+  evaluated = map (t: {
+    inherit t;
+    try = builtins.tryEval (
+      builtins.seq (lib.getAttrFromPath (lib.splitString "." t.nixpkgs) pkgs) true
+    );
+  }) named;
   installable = map (r: r.t) (lib.filter (r: r.try.success) evaluated);
-  staleMappings = map
-    (r: "nixrecord: nixpkgs attribute \"${r.t.nixpkgs}\" (catalogue arch name \"${r.t.arch}\") no longer resolves -- lib/nixrecord.nix's mapping is stale, most likely a nixpkgs rename")
-    (lib.filter (r: !r.try.success) evaluated);
+  staleMappings = map (
+    r:
+    "nixrecord: nixpkgs attribute \"${r.t.nixpkgs}\" (catalogue arch name \"${r.t.arch}\") no longer resolves -- lib/nixrecord.nix's mapping is stale, most likely a nixpkgs rename"
+  ) (lib.filter (r: !r.try.success) evaluated);
 in
 {
   imports = [ ./catalogue.nix ];
 
   config = {
-    environment.systemPackages =
-      lib.unique (map (t: lib.getAttrFromPath (lib.splitString "." t.nixpkgs) pkgs) installable);
+    environment.systemPackages = lib.unique (
+      map (t: lib.getAttrFromPath (lib.splitString "." t.nixpkgs) pkgs) installable
+    );
 
     warnings =
-      lib.optional (cfg.unavailableOnNixos != [ ])
-        "nixrecord: no nixpkgs equivalent for: ${lib.concatStringsSep ", " cfg.unavailableOnNixos}"
+      lib.optional (
+        cfg.unavailableOnNixos != [ ]
+      ) "nixrecord: no nixpkgs equivalent for: ${lib.concatStringsSep ", " cfg.unavailableOnNixos}"
       ++ staleMappings;
   };
 }

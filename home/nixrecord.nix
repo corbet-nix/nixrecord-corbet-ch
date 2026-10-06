@@ -40,7 +40,19 @@
 let
   cfg = config.programs.nixrecord;
 
-  inherit (lib) mkOption types mkIf mkMerge filter concatStringsSep concatMapStringsSep optional optionals mapAttrsToList attrNames;
+  inherit (lib)
+    mkOption
+    types
+    mkIf
+    mkMerge
+    filter
+    concatStringsSep
+    concatMapStringsSep
+    optional
+    optionals
+    mapAttrsToList
+    attrNames
+    ;
 
   # ── codec / encoder id tables ────────────────────────────────────────────────────────────
   # CORRECTED BY RUNTIME EVIDENCE, NOT BY `strings` ALONE — worth stating plainly because it
@@ -87,32 +99,35 @@ let
   # the way the scene-item schema below was. See studies/obs-config-ground-truth.md. Restricting
   # `fps` to the literal strings OBS's `FPSCommon` combo actually ships side-steps ever needing
   # to know the Integer/Fraction mode numbers at all.
-  renderBasicIni = name: p: ''
-    [General]
-    Name=${name}
+  renderBasicIni =
+    name: p:
+    ''
+      [General]
+      Name=${name}
 
-    [Video]
-    BaseCX=${toString p.canvas.width}
-    BaseCY=${toString p.canvas.height}
-    OutputCX=${toString p.canvas.width}
-    OutputCY=${toString p.canvas.height}
-    FPSType=0
-    FPSCommon=${p.fps}
-    ColorFormat=NV12
-    ColorSpace=709
-    ColorRange=Partial
-    ScaleType=bicubic
+      [Video]
+      BaseCX=${toString p.canvas.width}
+      BaseCY=${toString p.canvas.height}
+      OutputCX=${toString p.canvas.width}
+      OutputCY=${toString p.canvas.height}
+      FPSType=0
+      FPSCommon=${p.fps}
+      ColorFormat=NV12
+      ColorSpace=709
+      ColorRange=Partial
+      ScaleType=bicubic
 
-    [Output]
-    Mode=Advanced
+      [Output]
+      Mode=Advanced
 
-    [AdvOut]
-    RecType=Standard
-    RecFormat2=${p.container}
-    RecEncoder=${codecEncoderId.${p.codec}}
-    RecAudioEncoder=${audioEncoderId.${p.audioCodec}}
-    RecTracks=1
-  '' + lib.optionalString (p.outputDirectory != null) "RecFilePath=${p.outputDirectory}\n";
+      [AdvOut]
+      RecType=Standard
+      RecFormat2=${p.container}
+      RecEncoder=${codecEncoderId.${p.codec}}
+      RecAudioEncoder=${audioEncoderId.${p.audioCodec}}
+      RecTracks=1
+    ''
+    + lib.optionalString (p.outputDirectory != null) "RecFilePath=${p.outputDirectory}\n";
 
   # ── recordEncoder.json rendering ─────────────────────────────────────────────────────────
   # Keys confirmed present in obs-ffmpeg.so's own string table: rate_control, bitrate, profile,
@@ -123,13 +138,20 @@ let
   # bare `/dev/dri/renderD1XX` (probe-order-assigned, can renumber) — the same stable-vs-probe-
   # order distinction nixscroll's own README documents for DRM card paths, without pulling in a
   # flake dependency to enforce it: this module just recommends the right kind of path.
-  renderRecordEncoderJson = p:
+  renderRecordEncoderJson =
+    p:
     builtins.toJSON (
-      { rate_control = p.rateControl; }
+      {
+        rate_control = p.rateControl;
+      }
       // (if p.rateControl == "CBR" || p.rateControl == "VBR" then { bitrate = p.bitrate; } else { })
-      // { keyint_sec = p.keyframeIntervalSeconds; }
+      // {
+        keyint_sec = p.keyframeIntervalSeconds;
+      }
       // lib.optionalAttrs (p.encoderPreset != null) { preset = p.encoderPreset; }
-      // lib.optionalAttrs (p.codec != "software" && cfg.encoder.device != null) { device = cfg.encoder.device; }
+      // lib.optionalAttrs (p.codec != "software" && cfg.encoder.device != null) {
+        device = cfg.encoder.device;
+      }
     );
 
   # ── scene collection rendering ───────────────────────────────────────────────────────────
@@ -144,36 +166,48 @@ let
   # that it's unique-enough and CONSISTENT between a source's own `uuid` and every scene item's
   # `source_uuid` referencing it — which deriving both from the same `name` guarantees for free,
   # deterministically, on every rebuild (a real random UUID would churn on every eval instead).
-  mkUuid = seed:
-    let h = builtins.hashString "sha256" seed; in
+  mkUuid =
+    seed:
+    let
+      h = builtins.hashString "sha256" seed;
+    in
     "${builtins.substring 0 8 h}-${builtins.substring 8 4 h}-${builtins.substring 12 4 h}-${builtins.substring 16 4 h}-${builtins.substring 20 12 h}";
 
-  audioSource = { name, kind, deviceId }: {
-    prev_ver = 0;
-    inherit name;
-    uuid = mkUuid name;
-    id = kind;
-    versioned_id = kind;
-    settings = { device_id = deviceId; };
-    mixers = 255;
-    sync = 0;
-    flags = 0;
-    volume = 1.0;
-    balance = 0.5;
-    enabled = true;
-    muted = false;
-    "push-to-mute" = false;
-    "push-to-mute-delay" = 0;
-    "push-to-talk" = false;
-    "push-to-talk-delay" = 0;
-    hotkeys = { };
-    deinterlace_mode = 0;
-    deinterlace_field_order = 0;
-    monitoring_type = 0;
-    private_settings = { };
-  };
+  audioSource =
+    {
+      name,
+      kind,
+      deviceId,
+    }:
+    {
+      prev_ver = 0;
+      inherit name;
+      uuid = mkUuid name;
+      id = kind;
+      versioned_id = kind;
+      settings = {
+        device_id = deviceId;
+      };
+      mixers = 255;
+      sync = 0;
+      flags = 0;
+      volume = 1.0;
+      balance = 0.5;
+      enabled = true;
+      muted = false;
+      "push-to-mute" = false;
+      "push-to-mute-delay" = 0;
+      "push-to-talk" = false;
+      "push-to-talk-delay" = 0;
+      hotkeys = { };
+      deinterlace_mode = 0;
+      deinterlace_field_order = 0;
+      monitoring_type = 0;
+      private_settings = { };
+    };
 
-  renderSceneCollection = name: p:
+  renderSceneCollection =
+    name: p:
     let
       # No video capture source exists yet — see README's "Sources: cameras, microphones,
       # capture cards" for what was removed (the screen/window/region types this repo does not
@@ -213,50 +247,77 @@ let
       audioSinkDeviceId = if cfg.audio.followSystemDefault then "default" else cfg.audio.sink;
       audioMicDeviceId = if cfg.audio.followSystemDefault then "default" else cfg.audio.micSink;
 
-      topLevel =
-        { inherit name; }
-        // lib.optionalAttrs (cfg.audio.sink != null || cfg.audio.followSystemDefault) {
-          DesktopAudioDevice1 = audioSource {
-            name = "Desktop Audio";
-            kind = "pulse_output_capture";
-            deviceId = audioSinkDeviceId;
-          };
-        }
-        // lib.optionalAttrs (cfg.audio.micSink != null || cfg.audio.followSystemDefault) {
-          AuxAudioDevice1 = audioSource {
-            name = "Mic/Aux";
-            kind = "pulse_input_capture";
-            deviceId = audioMicDeviceId;
-          };
+      topLevel = {
+        inherit name;
+      }
+      // lib.optionalAttrs (cfg.audio.sink != null || cfg.audio.followSystemDefault) {
+        DesktopAudioDevice1 = audioSource {
+          name = "Desktop Audio";
+          kind = "pulse_output_capture";
+          deviceId = audioSinkDeviceId;
         };
-    in
-    builtins.toJSON (topLevel // {
-      sources = [ sceneSource ];
-      groups = [ ];
-      scene_order = [{ name = "Scene"; }];
-      current_scene = "Scene";
-      current_program_scene = "Scene";
-      canvases = [ ];
-      current_transition = "Fade";
-      transition_duration = 300;
-      transitions = [ ];
-      quick_transitions = [
-        { name = "Cut"; duration = 300; hotkeys = [ ]; id = 1; fade_to_black = false; }
-        { name = "Fade"; duration = 300; hotkeys = [ ]; id = 2; fade_to_black = false; }
-      ];
-      saved_projectors = [ ];
-      preview_locked = false;
-      scaling_enabled = false;
-      scaling_level = 0;
-      scaling_off_x = 0.0;
-      scaling_off_y = 0.0;
-      modules = {
-        scripts-tool = [ ];
+      }
+      // lib.optionalAttrs (cfg.audio.micSink != null || cfg.audio.followSystemDefault) {
+        AuxAudioDevice1 = audioSource {
+          name = "Mic/Aux";
+          kind = "pulse_input_capture";
+          deviceId = audioMicDeviceId;
+        };
       };
-      version = 2;
-    });
+    in
+    builtins.toJSON (
+      topLevel
+      // {
+        sources = [ sceneSource ];
+        groups = [ ];
+        scene_order = [ { name = "Scene"; } ];
+        current_scene = "Scene";
+        current_program_scene = "Scene";
+        canvases = [ ];
+        current_transition = "Fade";
+        transition_duration = 300;
+        transitions = [ ];
+        quick_transitions = [
+          {
+            name = "Cut";
+            duration = 300;
+            hotkeys = [ ];
+            id = 1;
+            fade_to_black = false;
+          }
+          {
+            name = "Fade";
+            duration = 300;
+            hotkeys = [ ];
+            id = 2;
+            fade_to_black = false;
+          }
+        ];
+        saved_projectors = [ ];
+        preview_locked = false;
+        scaling_enabled = false;
+        scaling_level = 0;
+        scaling_off_x = 0.0;
+        scaling_off_y = 0.0;
+        modules = {
+          scripts-tool = [ ];
+        };
+        version = 2;
+      }
+    );
 
-  fpsCommonValues = [ "10" "20" "24 NTSC" "25" "29.97" "30" "48" "50" "59.94" "60" ];
+  fpsCommonValues = [
+    "10"
+    "20"
+    "24 NTSC"
+    "25"
+    "29.97"
+    "30"
+    "48"
+    "50"
+    "59.94"
+    "60"
+  ];
 
   # NO `sourceType`/`layoutType` HERE, DELIBERATELY. This module used to render a video capture
   # source as `output` / `window` / `region` — OBS's own `pipewire-screen-capture-source` /
@@ -271,8 +332,16 @@ let
   profileType = types.submodule {
     options = {
       canvas = {
-        width = mkOption { type = types.ints.positive; example = 1920; description = "Base AND output canvas width — this module does not model a separate downscale between the two (see README's Status/left-out-of-v1)."; };
-        height = mkOption { type = types.ints.positive; example = 1080; description = "Base AND output canvas height."; };
+        width = mkOption {
+          type = types.ints.positive;
+          example = 1920;
+          description = "Base AND output canvas width — this module does not model a separate downscale between the two (see README's Status/left-out-of-v1).";
+        };
+        height = mkOption {
+          type = types.ints.positive;
+          example = 1080;
+          description = "Base AND output canvas height.";
+        };
       };
 
       fps = mkOption {
@@ -308,7 +377,10 @@ let
       fallbackCodecs = mkOption {
         type = types.listOf (types.enum (attrNames codecEncoderId));
         default = [ ];
-        example = [ "hevc" "software" ];
+        example = [
+          "hevc"
+          "software"
+        ];
         description = ''
           Renders one COMPLETE SIBLING PROFILE per entry — named `<profile>-fallback-<codec>`,
           identical in every other setting — rather than an automatic runtime chain. OBS's own
@@ -322,7 +394,10 @@ let
       };
 
       rateControl = mkOption {
-        type = types.enum [ "CBR" "VBR" ];
+        type = types.enum [
+          "CBR"
+          "VBR"
+        ];
         default = "CBR";
         description = ''
           `rate_control` in the rendered `recordEncoder.json`. CBR (the default) gives a
@@ -370,7 +445,12 @@ let
       };
 
       container = mkOption {
-        type = types.enum [ "mkv" "mp4" "mov" "fragmented_mp4" ];
+        type = types.enum [
+          "mkv"
+          "mp4"
+          "mov"
+          "fragmented_mp4"
+        ];
         default = "mkv";
         description = ''
           `RecFormat2`. `mkv` is OBS's own long-standing recommendation for recording
@@ -502,21 +582,29 @@ in
       # Expands each declared profile into itself plus one sibling per `fallbackCodecs` entry —
       # see that option's own description for why this is real sibling profiles and not a
       # runtime chain.
-      expandedProfiles = lib.concatMap
-        (name:
-          let p = cfg.profiles.${name}; in
-          [{ inherit name; profile = p; }]
-          ++ map
-            (fc: {
-              name = "${name}-fallback-${fc}";
-              profile = p // { codec = fc; fallbackCodecs = [ ]; };
-            })
-            p.fallbackCodecs)
-        profileNames;
+      expandedProfiles = lib.concatMap (
+        name:
+        let
+          p = cfg.profiles.${name};
+        in
+        [
+          {
+            inherit name;
+            profile = p;
+          }
+        ]
+        ++ map (fc: {
+          name = "${name}-fallback-${fc}";
+          profile = p // {
+            codec = fc;
+            fallbackCodecs = [ ];
+          };
+        }) p.fallbackCodecs
+      ) profileNames;
     in
     {
-      xdg.configFile = lib.listToAttrs (lib.concatMap
-        ({ name, profile }: [
+      xdg.configFile = lib.listToAttrs (
+        lib.concatMap ({ name, profile }: [
           {
             name = "obs-studio/basic/profiles/${name}/basic.ini";
             value.text = renderBasicIni name profile;
@@ -529,8 +617,8 @@ in
             name = "obs-studio/basic/scenes/${name}.json";
             value.text = renderSceneCollection name profile;
           }
-        ])
-        expandedProfiles);
+        ]) expandedProfiles
+      );
 
       assertions = [
         {

@@ -17,15 +17,28 @@
 # is only required when something forces the value, and a declaration that stated a whole `image`
 # reference forced nothing, so it could leave the version unstated forever and never hear about it.
 # The rule is an assertion now, and the two are honest alternatives rather than a required pair.
-{ pkgs, lib, nixidy, appsModule, clusterModule, values }:
+{
+  pkgs,
+  lib,
+  nixidy,
+  appsModule,
+  clusterModule,
+  values,
+}:
 
 let
   base = import values;
 
-  mkEnv = v: nixidy.lib.mkEnv {
-    inherit pkgs;
-    modules = [ appsModule clusterModule v ];
-  };
+  mkEnv =
+    v:
+    nixidy.lib.mkEnv {
+      inherit pkgs;
+      modules = [
+        appsModule
+        clusterModule
+        v
+      ];
+    };
 
   # `tryEval` alone forces only WHNF. Forcing the derivation path is what actually runs the module
   # system's type checks and the assertions underneath.
@@ -33,22 +46,24 @@ let
 
   # An assertion fired, AND it is the one meant: a refusal that happens for an unrelated reason is
   # a false pass, which is exactly the failure this repository's checks exist to make impossible.
-  failsWith = infix: v:
+  failsWith =
+    infix: v:
     let
-      r = builtins.tryEval (lib.any
-        (a: !a.assertion && lib.hasInfix infix a.message)
-        (mkEnv v).config.nixidy.assertions);
+      r = builtins.tryEval (
+        lib.any (a: !a.assertion && lib.hasInfix infix a.message) (mkEnv v).config.nixidy.assertions
+      );
     in
     r.success && r.value;
 
-  warnsWith = infix: v:
-    lib.any (w: w.when && lib.hasInfix infix w.message) (mkEnv v).config.nixidy.warnings;
+  warnsWith =
+    infix: v: lib.any (w: w.when && lib.hasInfix infix w.message) (mkEnv v).config.nixidy.warnings;
 
   # A surface with nothing declared at all, to prove the module is inert until something asks.
-  emptyCfg = (mkEnv {
-    nixidy.target.repository = "https://example.com/example-org/example-gitops.git";
-    nixidy.target.branch = "main";
-  }).config;
+  emptyCfg =
+    (mkEnv {
+      nixidy.target.repository = "https://example.com/example-org/example-gitops.git";
+      nixidy.target.branch = "main";
+    }).config;
 
   goodCfg = (mkEnv base).config;
   podcast = goodCfg.nixk3s.apps.example-podcast;
@@ -69,15 +84,16 @@ let
       emptyCfg.nixk3s.apps == { };
 
     "both declared workloads reach the grammar" =
-      lib.sort (a: b: a < b) (lib.attrNames goodCfg.nixk3s.apps)
-      == [ "example-podcast" "example-showcaller" ];
+      lib.sort (a: b: a < b) (lib.attrNames goodCfg.nixk3s.apps) == [
+        "example-podcast"
+        "example-showcaller"
+      ];
 
     "the catalogue supplies the port, and the declaration never states one" =
       podcast.ports.http.number == 8080 && showcaller.ports.http.number == 4001;
 
     "a version becomes the tag, and a whole reference overrides it" =
-      showcaller.image == "getontime/ontime:0.0.0"
-      && lib.hasInfix "@sha256:" podcast.image;
+      showcaller.image == "getontime/ontime:0.0.0" && lib.hasInfix "@sha256:" podcast.image;
 
     "the catalogue supplies WHERE a directory lives and the declaration supplies WHAT BACKS IT" =
       podcast.state.media.mountPath == "/var/www/castopod/public/media"
@@ -91,8 +107,7 @@ let
       && podcast.secrets.example-podcast-env.env ? CP_DATABASE_PASSWORD
       && podcast.secrets.example-podcast-env.env.CP_DATABASE_PASSWORD == "CP_DATABASE_PASSWORD";
 
-    "an application that needs no credential is given none" =
-      showcaller.secrets == { };
+    "an application that needs no credential is given none" = showcaller.secrets == { };
 
     # ── The two probe shapes, which are the whole reason a catalogue beats a default ──────────
     "the readiness budget is the migration rather than the traffic" =
@@ -117,18 +132,22 @@ let
       && showcaller.env.NODE_ENV == "docker";
 
     "which clock a show runs on is a value, so the catalogue does not carry one" =
-      showcaller.env.TZ == "UTC"
-      && !((import ../lib/applications.nix { }).applications.ontime.env ? TZ);
+      showcaller.env.TZ == "UTC" && !((import ../lib/applications.nix { }).applications.ontime.env ? TZ);
 
     # ── Unwritable, not merely refused ────────────────────────────────────────────────────────
     "an application the catalogue does not hold is not a value this option has" =
-      !renders (with' { nixrecord.applications.example-podcast.app = "nonesuch"; });
-
+      !renders (with' {
+        nixrecord.applications.example-podcast.app = "nonesuch";
+      });
 
     # ── The guards, each with its message asserted ────────────────────────────────────────────
     "a workload with neither a version nor a whole reference is refused" =
       failsWith "neither which version it runs"
-        (with' { nixrecord.applications.x = { app = "ontime"; }; });
+        (with' {
+          nixrecord.applications.x = {
+            app = "ontime";
+          };
+        });
 
     # The other side of the same rule: a whole reference is enough on its own, and the example
     # states no version for the workload that carries one.
@@ -137,7 +156,9 @@ let
 
     "backing a directory the application does not write is refused" =
       failsWith "must back every directory it writes"
-        (with' { nixrecord.applications.example-podcast.state.data.hostPath = "/example/nope"; });
+        (with' {
+          nixrecord.applications.example-podcast.state.data.hostPath = "/example/nope";
+        });
 
     "leaving a directory it DOES write unbacked is refused" =
       failsWith "must back every directory it writes"
@@ -145,26 +166,34 @@ let
 
     "a directory backed by both a claim and a node path is refused" =
       failsWith "EXACTLY ONE of a claim"
-        (with' { nixrecord.applications.example-podcast.state.media.claim = "example-claim"; });
+        (with' {
+          nixrecord.applications.example-podcast.state.media.claim = "example-claim";
+        });
 
     "an application that cannot start without credentials is refused without a Secret" =
       failsWith "names no Secret to deliver"
-        (with' { nixrecord.applications.example-podcast.credentials.secret = lib.mkForce null; });
+        (with' {
+          nixrecord.applications.example-podcast.credentials.secret = lib.mkForce null;
+        });
 
     "an application the catalogue says may not idle is refused scale-to-zero" =
       failsWith "unsafe to idle"
-        (with' { nixrecord.applications.example-podcast.scaling = "scale-to-zero"; });
+        (with' {
+          nixrecord.applications.example-podcast.scaling = "scale-to-zero";
+        });
 
     "and the one that MAY idle is not refused it -- the guard reads the catalogue, not the class" =
       showcaller.scaling == "scale-to-zero";
 
     "two workloads anchoring one namespace is refused" =
       failsWith "Exactly one workload may create a namespace"
-        (with' { nixrecord.applications.example-showcaller.createNamespace = true; });
+        (with' {
+          nixrecord.applications.example-showcaller.createNamespace = true;
+        });
 
-    "two workloads on one slot is refused" =
-      failsWith "is claimed by 2 workloads"
-        (with' { nixrecord.applications.example-showcaller.slot = 10; });
+    "two workloads on one slot is refused" = failsWith "is claimed by 2 workloads" (with' {
+      nixrecord.applications.example-showcaller.slot = 10;
+    });
 
     # ── Hardening: what the kernel is asked for, and who gets to ask ──────────────────────────
     # The catalogue establishes what a process NEEDS, so the application it has cleared is hardened
@@ -198,15 +227,17 @@ let
 
     # ── Resources: the one term with no knowledge half at all ─────────────────────────────────
     "a share of one cluster's hardware comes from the declaration and from nowhere else" =
-      podcast.resources.requests == { cpu = "250m"; memory = "512Mi"; }
+      podcast.resources.requests == {
+        cpu = "250m";
+        memory = "512Mi";
+      }
       && podcast.resources.limits == { memory = "2Gi"; };
 
     "and the workload that states none is given none rather than a number nobody measured" =
       showcaller.resources.requests == { } && showcaller.resources.limits == { };
 
     # ── Probe budgets: the numbers move, the shape does not ───────────────────────────────────
-    "a budget moves the number it names" =
-      showcaller.probes.readiness.failureThreshold == 36;
+    "a budget moves the number it names" = showcaller.probes.readiness.failureThreshold == 36;
 
     "and leaves every other part of the catalogue's probe exactly as it was" =
       showcaller.probes.readiness.periodSeconds == 5
@@ -224,7 +255,9 @@ let
     # restarted part-way through a schema migration.
     "budgeting a probe the catalogue deliberately withholds is refused" =
       failsWith "does not warrant"
-        (with' { nixrecord.applications.example-podcast.probes.liveness.periodSeconds = 10; });
+        (with' {
+          nixrecord.applications.example-podcast.probes.liveness.periodSeconds = 10;
+        });
 
     # ── The warnings that are not refusals ────────────────────────────────────────────────────
     # A workload the scheduler places as if it were free is a real mistake and still not an eval
@@ -232,16 +265,19 @@ let
     # the omission would be demanding a number it cannot check.
     "a workload with no resource requests warns rather than being filled in" =
       warnsWith "places it as if it cost nothing" base
-      && !(lib.any
-        (w: w.when && lib.hasInfix "example-podcast" w.message && lib.hasInfix "as if it cost nothing" w.message)
-        goodCfg.nixidy.warnings);
+      && !(lib.any (
+        w:
+        w.when && lib.hasInfix "example-podcast" w.message && lib.hasInfix "as if it cost nothing" w.message
+      ) goodCfg.nixidy.warnings);
 
     # Sleeping with nothing to wake it is a real mistake and still not an eval error: which front a
     # cluster runs is its own business, and a repository that refused the combination would be
     # legislating routing it cannot see.
     "scale-to-zero with no wake front warns rather than refuses" =
       warnsWith "nothing brings it back"
-        (with' { nixrecord.applications.example-showcaller.wake = lib.mkForce null; });
+        (with' {
+          nixrecord.applications.example-showcaller.wake = lib.mkForce null;
+        });
 
     # A moving tag on an application that rewrites what it reads is the same class of mistake, and
     # gets the same treatment: which version a deployment runs is its call, and it should hear that
@@ -252,10 +288,11 @@ let
     # warning the layer underneath already makes would only teach people to skim them.
     "an unpinned reference warns, and the digest-pinned one does not" =
       let
-        pinWarn = n:
-          lib.any
-            (w: w.when && lib.hasInfix "unpinned image" w.message)
-            (goodCfg.applications.${n}.warnings or [ ]);
+        pinWarn =
+          n:
+          lib.any (w: w.when && lib.hasInfix "unpinned image" w.message) (
+            goodCfg.applications.${n}.warnings or [ ]
+          );
       in
       pinWarn "example-showcaller" && !(pinWarn "example-podcast");
   };
@@ -263,14 +300,15 @@ let
   failed = lib.filter (n: !results.${n}) (lib.attrNames results);
 in
 pkgs.runCommand "nixrecord-cluster-eval" { } (
-  if failed == [ ]
-  then ''
-    echo "nixrecord: all ${toString (lib.length (lib.attrNames results))} cluster-eval properties hold"
-    touch $out
-  ''
-  else ''
-    echo "nixrecord cluster-eval FAILED (${toString (lib.length failed)}/${toString (lib.length (lib.attrNames results))}):" >&2
-    ${lib.concatMapStringsSep "\n" (n: ''echo "  - ${n}" >&2'') failed}
-    exit 1
-  ''
+  if failed == [ ] then
+    ''
+      echo "nixrecord: all ${toString (lib.length (lib.attrNames results))} cluster-eval properties hold"
+      touch $out
+    ''
+  else
+    ''
+      echo "nixrecord cluster-eval FAILED (${toString (lib.length failed)}/${toString (lib.length (lib.attrNames results))}):" >&2
+      ${lib.concatMapStringsSep "\n" (n: ''echo "  - ${n}" >&2'') failed}
+      exit 1
+    ''
 )

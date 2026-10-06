@@ -45,7 +45,10 @@ in
 
     vaapiOptionalDeps = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [ "intel-media-driver" "libva-mesa-driver" ];
+      default = [
+        "intel-media-driver"
+        "libva-mesa-driver"
+      ];
       example = [ "intel-media-driver" ];
       description = ''
         VAAPI driver packages to install alongside OBS — these are pacman OPTIONAL dependencies

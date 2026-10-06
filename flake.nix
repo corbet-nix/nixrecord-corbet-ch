@@ -31,10 +31,19 @@
     };
   };
 
-  outputs = { self, nixpkgs, nixidy, nixk3s }:
+  outputs =
+    {
+      self,
+      nixpkgs,
+      nixidy,
+      nixk3s,
+    }:
     let
       lib = nixpkgs.lib;
-      forAllSystems = lib.genAttrs [ "x86_64-linux" "aarch64-linux" ];
+      forAllSystems = lib.genAttrs [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
 
       # The cluster checks build a real nixidy environment, which is x86_64-linux only here. A
       # declared platform that cannot be built is a platform `nix flake check` SKIPS while exiting
@@ -74,7 +83,12 @@
       # modules/nixos-catalogue.nix (the approved capture-set catalogue's NixOS backend, resolving
       # `nixrecord.capture`/`.control`/`.edit` — see modules/catalogue.nix). Neither depends on the other;
       # a host can compose this output and use either surface, both, or neither.
-      nixosModules.nixrecord = { imports = [ ./modules/nixos.nix ./modules/nixos-catalogue.nix ]; };
+      nixosModules.nixrecord = {
+        imports = [
+          ./modules/nixos.nix
+          ./modules/nixos-catalogue.nix
+        ];
+      };
       nixosModules.default = self.nixosModules.nixrecord;
       nixosModules.install = self.nixosModules.nixrecord;
 
@@ -130,7 +144,8 @@
       # substituted `pkgs.obs-studio` build verified fast enough to commit to here). See
       # `studies/obs-config-ground-truth.md` for the full methodology and results, and the
       # project README's Status section for this as an open item.
-      checks = forAllSystems (system:
+      checks = forAllSystems (
+        system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
         in
@@ -165,8 +180,9 @@
             clusterModule = self.nixidyModules.nixrecord;
             values = ./examples/all/values.nix;
           };
-        });
+        }
+      );
 
-      formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixpkgs-fmt);
+      formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixfmt-rfc-style);
     };
 }

@@ -10,7 +10,11 @@
 # WHY THIS FILE EXISTS AT ALL: `nix flake check` does not evaluate `homeManagerModules` — see
 # nixscroll's own checks/startup-contract.nix header for the exact mechanism (unchanged here). A
 # green `nix flake check` on this repo without this file would cover nothing but flake syntax.
-{ pkgs, lib ? pkgs.lib, nixrecordModule }:
+{
+  pkgs,
+  lib ? pkgs.lib,
+  nixrecordModule,
+}:
 let
   stubs = { lib, ... }: {
     options = {
@@ -18,39 +22,59 @@ let
         type = lib.types.attrsOf (lib.types.attrsOf lib.types.anything);
         default = { };
       };
-      home.packages = lib.mkOption { type = lib.types.listOf lib.types.anything; default = [ ]; };
-      assertions = lib.mkOption { type = lib.types.listOf lib.types.anything; default = [ ]; };
-      warnings = lib.mkOption { type = lib.types.listOf lib.types.str; default = [ ]; };
+      home.packages = lib.mkOption {
+        type = lib.types.listOf lib.types.anything;
+        default = [ ];
+      };
+      assertions = lib.mkOption {
+        type = lib.types.listOf lib.types.anything;
+        default = [ ];
+      };
+      warnings = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+      };
     };
   };
 
   baseProfile = {
-    canvas = { width = 1920; height = 1080; };
+    canvas = {
+      width = 1920;
+      height = 1080;
+    };
     fps = "60";
     codec = "av1";
-    fallbackCodecs = [ "hevc" "software" ];
+    fallbackCodecs = [
+      "hevc"
+      "software"
+    ];
     rateControl = "CBR";
     bitrate = 16000;
   };
 
-  evalWith = extraConfig: (lib.evalModules {
-    modules = [
-      stubs
-      nixrecordModule
-      {
-        programs.nixrecord = {
-          enable = true;
-          profiles.archive = baseProfile;
-        } // extraConfig;
-      }
-    ];
-    specialArgs = { inherit pkgs; };
-  }).config;
+  evalWith =
+    extraConfig:
+    (lib.evalModules {
+      modules = [
+        stubs
+        nixrecordModule
+        {
+          programs.nixrecord = {
+            enable = true;
+            profiles.archive = baseProfile;
+          }
+          // extraConfig;
+        }
+      ];
+      specialArgs = { inherit pkgs; };
+    }).config;
 
   cfgOut = (evalWith { }).xdg.configFile;
 
   basicIni = cfgOut."obs-studio/basic/profiles/archive/basic.ini".text;
-  recordEncoderJson = builtins.fromJSON cfgOut."obs-studio/basic/profiles/archive/recordEncoder.json".text;
+  recordEncoderJson =
+    builtins.fromJSON
+      cfgOut."obs-studio/basic/profiles/archive/recordEncoder.json".text;
   sceneJson = builtins.fromJSON cfgOut."obs-studio/basic/scenes/archive.json".text;
 
   fallbackHevcIni = cfgOut."obs-studio/basic/profiles/archive-fallback-hevc/basic.ini".text;
@@ -70,18 +94,21 @@ let
     audio.sink = "alsa_output.pci-0000_00_1f.3.analog-stereo.monitor";
     audio.followSystemDefault = true;
   };
-  defaultAudioScene = builtins.fromJSON withDefaultAudio.xdg.configFile."obs-studio/basic/scenes/archive.json".text;
+  defaultAudioScene =
+    builtins.fromJSON
+      withDefaultAudio.xdg.configFile."obs-studio/basic/scenes/archive.json".text;
 
   results = {
     # ── basic.ini ──────────────────────────────────────────────────────────────────────────
     "canvas resolution renders as BaseCX/BaseCY/OutputCX/OutputCY" =
-      has basicIni "BaseCX=1920" && has basicIni "BaseCY=1080" && has basicIni "OutputCX=1920" && has basicIni "OutputCY=1080";
-    "fps renders as FPSType=0 / FPSCommon" =
-      has basicIni "FPSType=0" && has basicIni "FPSCommon=60";
+      has basicIni "BaseCX=1920"
+      && has basicIni "BaseCY=1080"
+      && has basicIni "OutputCX=1920"
+      && has basicIni "OutputCY=1080";
+    "fps renders as FPSType=0 / FPSCommon" = has basicIni "FPSType=0" && has basicIni "FPSCommon=60";
     "codec resolves to the real, runtime-confirmed av1_ffmpeg_vaapi_tex encoder id" =
       has basicIni "RecEncoder=av1_ffmpeg_vaapi_tex";
-    "container defaults to mkv" =
-      has basicIni "RecFormat2=mkv";
+    "container defaults to mkv" = has basicIni "RecFormat2=mkv";
     "no RecFilePath line when outputDirectory is unset (render only what you set)" =
       !(has basicIni "RecFilePath");
 
@@ -100,14 +127,14 @@ let
     # ── scene collection: no video capture source exists (removed — see README's "Sources") ──
     "no video capture source is rendered: sceneJson.sources is just the Scene itself" =
       lib.length sceneJson.sources == 1;
-    "the Scene's own items list is empty (nothing left to place on the canvas)" =
-      items == [ ];
+    "the Scene's own items list is empty (nothing left to place on the canvas)" = items == [ ];
 
     # ── audio: pinning vs the default-sink footgun ────────────────────────────────────────
     "no audio source at all when audio.sink is unset (silence over a guess)" =
       !(sceneJson ? DesktopAudioDevice1);
     "audio.sink pins the literal device_id, never bare \"default\"" =
-      audioScene.DesktopAudioDevice1.settings.device_id == "alsa_output.pci-0000_00_1f.3.analog-stereo.monitor";
+      audioScene.DesktopAudioDevice1.settings.device_id
+      == "alsa_output.pci-0000_00_1f.3.analog-stereo.monitor";
     "followSystemDefault, when explicitly opted into, renders literal \"default\"" =
       defaultAudioScene.DesktopAudioDevice1.settings.device_id == "default";
     "the audio source uses the real pulse_output_capture id" =
@@ -137,9 +164,10 @@ in
 # pkgs.emptyFile, not runCommand — same fixed-output-vs-per-system reasoning as nixscroll's own
 # checks/startup-contract.nix: this check decides everything at EVALUATION time, and
 # `--all-systems` must not turn the formality into a real cross-arch build.
-if failed == [ ]
-then pkgs.emptyFile
-else throw ''
-  nixrecord: config-rendering check failed. Failing assertions:
-  ${lib.concatMapStringsSep "\n" (f: "  - ${f}") failed}
-''
+if failed == [ ] then
+  pkgs.emptyFile
+else
+  throw ''
+    nixrecord: config-rendering check failed. Failing assertions:
+    ${lib.concatMapStringsSep "\n" (f: "  - ${f}") failed}
+  ''

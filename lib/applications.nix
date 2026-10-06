@@ -26,7 +26,7 @@
 # split is enforced rather than trusted: `state` here is the path INSIDE the container, and what
 # backs it can only be supplied by a declaration; the probe SHAPES are here and their BUDGETS can
 # be re-tuned by a declaration, because how long a start takes is a fact about a machine.
-{}:
+{ }:
 {
   applications = {
     castopod = {
