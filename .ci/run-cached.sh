@@ -7,8 +7,8 @@ exec 2>&1
 : "${CI_REPOSITORY_URL:?Missing canonical repository identity}"
 : "${CHECKS:?Missing declared check selection}"
 case "$CHECKS" in
-  "native,eval,list"|all-systems) ;;
-  *) echo "CHECKS must be exactly 'native,eval,list' or 'all-systems', got: $CHECKS" >&2; exit 2 ;;
+  "native,eval,list"|"native,list"|all-systems) ;;
+  *) echo "CHECKS must be 'native,eval,list', 'native,list' or 'all-systems', got: $CHECKS" >&2; exit 2 ;;
 esac
 cache_root=${CI_CACHE_ROOT:-${CARGO_HOME:-}}
 [[ $cache_root = /* ]] || { echo 'An absolute persistent CI_CACHE_ROOT or CARGO_HOME is required' >&2; exit 2; }
