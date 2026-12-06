@@ -42,11 +42,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794911146,
-        "narHash": "sha256-qnFVHpOYgZ59nhCs32VCIAYt2zdbnVWdc+N/7CEclNA=",
+        "lastModified": 1796426071,
+        "narHash": "sha256-n+ghDem3IJcCZGNT7x5xDwI2DuVZaZtDZzxeng1HMwY=",
         "owner": "arnarg",
         "repo": "nixidy",
-        "rev": "2745f55873909a4ee2cc1ab87594a5909f14da49",
+        "rev": "f54e74f1e1426f8a28f2377cbe5bb4ba743156cf",
         "type": "github"
       },
       "original": {
@@ -65,11 +65,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795911840,
-        "narHash": "sha256-n18Pw4tps4NOsVSQ75qlruCSLuqhyLRnHlso8zNssZo=",
+        "lastModified": 1796516386,
+        "narHash": "sha256-k00pG0oA4Wl+g7VAZmagXjzfMlHkQTecCde+JFOtm6I=",
         "ref": "refs/heads/main",
-        "rev": "e2f3d59c8e1bf57b5ffab8b157a83874ca1e069d",
-        "revCount": 48,
+        "rev": "d0390c9c95e524717f009ce1816e9616c08ec7f0",
+        "revCount": 50,
         "type": "git",
         "url": "https://git.corbet.ch/corbet-nix/nixk3s-corbet-ch.git"
       },
@@ -80,11 +80,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1795911899,
-        "narHash": "sha256-OKvZpNQnLc24N/vuklyiHDYmFT4ZQRb5b3Rovh1/Hkg=",
+        "lastModified": 1796087880,
+        "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
+        "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
         "type": "github"
       },
       "original": {
