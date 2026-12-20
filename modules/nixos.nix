@@ -10,7 +10,7 @@
 # given host uses), a system-wide concern this module has no business opinion-ing about per host.
 { config, lib, ... }:
 let
-  cfg = config.programs.nixrecord;
+  cfg = config.nixrecord;
 in
 {
   imports = [ ./nixrecord.nix ];

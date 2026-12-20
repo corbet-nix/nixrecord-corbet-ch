@@ -79,7 +79,7 @@
       # entirely separate — same split nixscroll draws between nixosModules.scroll and
       # homeManagerModules.scroll.
       # `nixosModules.nixrecord` composes two independent concerns: modules/nixos.nix (installs
-      # `programs.nixrecord.package`, the config-generation module's own thin install path) and
+      # `nixrecord.package`, the config-generation module's own thin install path) and
       # modules/nixos-catalogue.nix (the approved capture-set catalogue's NixOS backend, resolving
       # `nixrecord.capture`/`.control`/`.edit` — see modules/catalogue.nix). Neither depends on the other;
       # a host can compose this output and use either surface, both, or neither.

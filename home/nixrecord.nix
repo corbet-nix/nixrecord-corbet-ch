@@ -38,7 +38,14 @@
 # see README's "Not managed").
 { lib, config, ... }:
 let
+  # enable/package now live in the shared nixrecord.* namespace declared by
+  # modules/nixrecord.nix (imported below); the Home Manager profile surface
+  # (profiles/encoder/audio) stays programs.nixrecord.* — the Home Manager
+  # convention for program modules. The old programs.nixrecord.enable and
+  # programs.nixrecord.package paths still work via mkRenamedOptionModule in
+  # modules/nixrecord.nix (they warn and forward).
   cfg = config.programs.nixrecord;
+  sharedCfg = config.nixrecord;
 
   inherit (lib)
     mkOption
@@ -575,7 +582,7 @@ in
     };
   };
 
-  config = mkIf cfg.enable (
+  config = mkIf sharedCfg.enable (
     let
       profileNames = attrNames cfg.profiles;
 

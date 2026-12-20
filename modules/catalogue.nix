@@ -5,8 +5,10 @@
 # consume — see modules/system-manager.nix (Arch: names for nixarch's reconciler) and
 # modules/nixos-catalogue.nix (NixOS: nixpkgs derivations for environment.systemPackages).
 #
-# Separate option namespace from `programs.nixrecord` (the config-generation surface in
-# home/nixrecord.nix and its shared package/enable options in modules/nixrecord.nix) and from
+# Same `nixrecord.*` namespace as the shared enable/package options in
+# modules/nixrecord.nix (no key collides with capture/control/edit below), and
+# separate from `programs.nixrecord` (the Home Manager config-generation surface in
+# home/nixrecord.nix: profiles/encoder/audio) and from
 # `nixrecord.install` (modules/system-manager.nix's own pre-existing OBS+VAAPI-driver install
 # surface) — this is the plain catalogue-selection shape the rest of this nix* family already uses
 # for a list of otherwise-unconfigured packages, the same split nixremote draws between its own

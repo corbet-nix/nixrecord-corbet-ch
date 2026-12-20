@@ -9,7 +9,7 @@ The repository is part of the nix* family. It owns capture of real-world sources
 | Output | Contents |
 |---|---|
 | `homeManagerModules.nixrecord`, `.default`, `.install` | `home/nixrecord.nix`: generates OBS profile and scene files under the XDG config directory. Installs nothing. |
-| `nixosModules.nixrecord`, `.default`, `.install` | Imports `modules/nixos.nix` (installs `programs.nixrecord.package` when `programs.nixrecord.enable` is true) and `modules/nixos-catalogue.nix` (installs the selected catalogue entries into `environment.systemPackages`). |
+| `nixosModules.nixrecord`, `.default`, `.install` | Imports `modules/nixos.nix` (installs `nixrecord.package` when `nixrecord.enable` is true) and `modules/nixos-catalogue.nix` (installs the selected catalogue entries into `environment.systemPackages`). |
 | `systemManagerModules.nixrecord`, `.default`, `.install` | `modules/system-manager.nix`: writes OBS and VAAPI driver package names into `nixarch.packages.pacman` when `nixrecord.install.enable` is true, and exposes the catalogue selections and resolved package lists. |
 | `nixidyModules.nixrecord`, `.default` | `nixk3s.lib.mkConsumerModule { namespace = "nixrecord"; catalogue = self.lib.applications; }`: the cluster declaration surface. |
 | `lib.applications` | The cluster catalogue from `lib/applications.nix`. |
@@ -20,14 +20,14 @@ There is no `packages` output. Every package in the catalogue is available from 
 
 ## Options
 
-### `programs.nixrecord` (shared and home-manager)
+### `nixrecord` (shared) and `programs.nixrecord` (home-manager)
 
-The two top-level options are declared in `modules/nixrecord.nix`, which is imported by both the home-manager and NixOS modules. The profile, encoder and audio options are declared in `home/nixrecord.nix`.
+The shared `enable` and `package` options are declared as `nixrecord.enable` / `nixrecord.package` in `modules/nixrecord.nix`, which is imported by both the home-manager and NixOS modules. The profile, encoder and audio options are declared as `programs.nixrecord.*` in `home/nixrecord.nix` (the Home Manager convention for program modules); the home-manager module gates on the shared `nixrecord.enable`. The former `programs.nixrecord.enable` and `programs.nixrecord.package` paths still work — they warn and forward to `nixrecord.enable` / `nixrecord.package` (via `lib.mkRenamedOptionModule`).
 
 | Option | Type | Default | Purpose |
 |---|---|---|---|
-| `programs.nixrecord.enable` | `bool` | `false` | Enables profile/scene generation in the home-manager module and package installation in the NixOS module. |
-| `programs.nixrecord.package` | `package` | `pkgs.obs-studio` | OBS Studio package used by the NixOS backend. The home-manager module declares it but installs nothing. |
+| `nixrecord.enable` | `bool` | `false` | Enables profile/scene generation in the home-manager module and package installation in the NixOS module. |
+| `nixrecord.package` | `package` | `pkgs.obs-studio` | OBS Studio package used by the NixOS backend. The home-manager module declares it but installs nothing. |
 | `programs.nixrecord.profiles` | `attrsOf submodule` | `{ }` | Named recording profiles; each key produces a profile and a same-named scene collection. |
 | `programs.nixrecord.profiles.<name>.canvas.width` | `ints.positive` | required | Base and output canvas width. |
 | `programs.nixrecord.profiles.<name>.canvas.height` | `ints.positive` | required | Base and output canvas height. |
@@ -197,7 +197,7 @@ NixOS package installation and catalogue selection:
 {
   imports = [ inputs.nixrecord.nixosModules.nixrecord ];
 
-  programs.nixrecord.enable = true;
+  nixrecord.enable = true;
 
   nixrecord = {
     capture = [ "obs-studio" "v4l-utils" ];
