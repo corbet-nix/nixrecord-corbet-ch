@@ -331,13 +331,13 @@ let
   # this renders the activation step that sets exactly the declared keys in place instead.
   # Key set: the same keys `renderBasicIni` emits (reused, not a second table), plus
   # `[Video] AutoRemux=false` only when `container = "hybrid_mp4"` and `[SimpleOutput] FilePath`
-  # (same value as `RecFilePath`) only when `outputDirectory` is set — both follow the server
-  # copy's mapping, the "render only what you set" rule applied unchanged. `recordEncoder.json`
+  # (same value as `RecFilePath`) only when `outputDirectory` is set — both mirror the mapping
+  # a hand-maintained OBS config already uses, the "render only what you set" rule applied
+  # unchanged. `recordEncoder.json`
   # is merged with `jq '. + $declared'` over exactly `renderRecordEncoderJson`'s keys for the
-  # profile. The paths are expanded here against `config.home.homeDirectory` (the home-manager
-  # default `xdg.configFile` targets); seeding `${XDG_CONFIG_HOME}` differently than
-  # `${homeDirectory}/.config` is a proof-scratch concern, handled in the proof by substituting
-  # the home directory before running the same script text.
+  # profile. The paths are expanded here against `config.xdg.configHome` (the same XDG base
+  # `xdg.configFile` targets, so an XDG_CONFIG_HOME override is honoured); a proof seeding a
+  # different scratch tree substitutes that prefix before running the same script text.
   esc = lib.escapeShellArg;
 
   convergeKeys =
@@ -488,7 +488,7 @@ let
   renderConvergeScript =
     name: p:
     let
-      base = "${config.home.homeDirectory}/.config/obs-studio";
+      base = "${config.xdg.configHome}/obs-studio";
       userIni = "${base}/user.ini";
       profileDir = "${base}/basic/profiles/${name}";
       basicIni = "${profileDir}/basic.ini";

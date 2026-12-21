@@ -13,7 +13,7 @@ The repository is part of the nix* family. It owns capture of real-world sources
 | `systemManagerModules.nixrecord`, `.default`, `.install` | `modules/system-manager.nix`: writes OBS and VAAPI driver package names into `nixarch.packages.pacman` when `nixrecord.install.enable` is true, and exposes the catalogue selections and resolved package lists. |
 | `nixidyModules.nixrecord`, `.default` | `nixk3s.lib.mkConsumerModule { namespace = "nixrecord"; catalogue = self.lib.applications; }`: the cluster declaration surface. |
 | `lib.applications` | The cluster catalogue from `lib/applications.nix`. |
-| `checks` | Four checks; see [Checks and tests](#checks-and-tests). |
+| `checks` | Five checks (`config-accepted` and the two cluster checks on `x86_64-linux` only); see [Checks and tests](#checks-and-tests). |
 | `formatter` | `nixfmt-rfc-style` for `x86_64-linux` and `aarch64-linux`. |
 
 There is no `packages` output. Every package in the catalogue is available from nixpkgs, the Arch official repositories, or the AUR, so this flake does not provide a third packaging path.
@@ -280,7 +280,7 @@ No sibling nix* repository was found that lists nixrecord as a flake input.
 
 ## Checks and tests
 
-`checks` is defined per system for `x86_64-linux` and `aarch64-linux`. The two cluster checks are offered only on `x86_64-linux`, because the nixidy environment they build is offered on that system.
+`checks` is defined per system for `x86_64-linux` and `aarch64-linux`. Three checks are offered only on `x86_64-linux`: `config-accepted` runs the real OBS binary (a heavy native build whose sandbox run is not offered elsewhere), and the two cluster checks need the nixidy environment, which is offered on that system.
 
 | Check | Systems | What it verifies |
 |---|---|---|

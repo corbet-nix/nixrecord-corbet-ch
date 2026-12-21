@@ -21,6 +21,11 @@ let
         type = lib.types.attrsOf (lib.types.attrsOf lib.types.anything);
         default = { };
       };
+      # home-manager's own xdg.configHome (what converge mode expands its paths against).
+      xdg.configHome = lib.mkOption {
+        type = lib.types.str;
+        default = "/home/example/.config";
+      };
       home.packages = lib.mkOption {
         type = lib.types.listOf lib.types.anything;
         default = [ ];
@@ -272,10 +277,14 @@ let
       && has convergedScript "av1_ffmpeg_vaapi_tex";
     "RecFilePath is converged iff outputDirectory is set (both directions)" =
       has convergedScript "RecFilePath" && !(has noOutHybridScript "RecFilePath");
+    # Scoped to the section, not just the key name: `has script "FilePath"` also matched
+    # `RecFilePath`, so a `[SimpleOutput] FilePath` that was dropped entirely still passed as
+    # long as `RecFilePath` was there (and `--set <file> SimpleOutput FilePath` is the whole
+    # assertion anyway, since a key drifted to another section fails the scoped form).
     "[SimpleOutput] FilePath is converged iff outputDirectory is set (both directions)" =
-      has convergedScript "FilePath" && !(has noOutHybridScript "FilePath");
+      has convergedScript "SimpleOutput FilePath" && !(has noOutHybridScript "SimpleOutput FilePath");
     "[Video] AutoRemux=false is converged iff container = hybrid_mp4 (both directions)" =
-      has convergedScript "AutoRemux" && !(has mkvOutScript "AutoRemux");
+      has convergedScript "Video AutoRemux false" && !(has mkvOutScript "Video AutoRemux");
     "converged activation merges recordEncoder.json with jq '. + \$declared'" =
       has convergedScript "'. + \$declared'" && has convergedScript "jq -e 'type == \"object\"'";
     "converged activation carries the profile's encoder keys in the declared merge" =

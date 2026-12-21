@@ -39,6 +39,11 @@ let
         type = lib.types.attrsOf (lib.types.attrsOf lib.types.anything);
         default = { };
       };
+      # home-manager's own xdg.configHome (what converge mode expands its paths against).
+      xdg.configHome = lib.mkOption {
+        type = lib.types.str;
+        default = "/home/example/.config";
+      };
       home.packages = lib.mkOption {
         type = lib.types.listOf lib.types.anything;
         default = [ ];
@@ -123,13 +128,16 @@ let
   renderedUserIni = pkgs.writeText "user.ini" userIni;
 
   # Copy only the main profile (not the fallback siblings) and its matching scene.
+  # `install -m 0644` rather than `cp`: the files MUST be writable, or OBS cannot re-save
+  # them and the assertions below would read back the untouched seeded bytes (see the
+  # `assertions` comment on why that would make every check pass vacuously).
   seed = ''
     mkdir -p "$XDG_CONFIG_HOME/obs-studio/basic/profiles/${profileName}" \
              "$XDG_CONFIG_HOME/obs-studio/basic/scenes"
-    cp ${renderedBasicIni} "$XDG_CONFIG_HOME/obs-studio/basic/profiles/${profileName}/basic.ini"
-    cp ${renderedEncoderJson} "$XDG_CONFIG_HOME/obs-studio/basic/profiles/${profileName}/recordEncoder.json"
-    cp ${renderedSceneJson} "$XDG_CONFIG_HOME/obs-studio/basic/scenes/${profileName}.json"
-    cp ${renderedUserIni} "$XDG_CONFIG_HOME/obs-studio/user.ini"
+    install -m 0644 ${renderedBasicIni} "$XDG_CONFIG_HOME/obs-studio/basic/profiles/${profileName}/basic.ini"
+    install -m 0644 ${renderedEncoderJson} "$XDG_CONFIG_HOME/obs-studio/basic/profiles/${profileName}/recordEncoder.json"
+    install -m 0644 ${renderedSceneJson} "$XDG_CONFIG_HOME/obs-studio/basic/scenes/${profileName}.json"
+    install -m 0644 ${renderedUserIni} "$XDG_CONFIG_HOME/obs-studio/user.ini"
   '';
 
   savedBasicIni = "xdgconfig/obs-studio/basic/profiles/${profileName}/basic.ini";
@@ -138,8 +146,26 @@ let
 
   # Assertions evaluated inside the build, after OBS has run. Section-scoped for
   # [AdvOut] like checks/config-rendering.nix: a key drifted out of [AdvOut] fails.
+  #
+  # WHY THESE ARE NOT VACUOUS: the profile files are seeded, so `[ ! -f ... ]` alone could
+  # never fail, and OBS's ini writer preserves unknown keys (study Method 5), so reading a key
+  # back unchanged proves nothing by itself if OBS never loaded the profile. Two things make
+  # the read-back a real signal: (1) the seeded files are writable, so OBS's own re-save
+  # actually rewrites them; (2) OBS ADDS keys it owns (RecAudioEncoder, RecTracks,
+  # RecFormat2's [SimpleOutput] twin, ...) on load/save, so the `OBS wrote` marker below is
+  # absent from the rendered file and present only if OBS really loaded and re-saved it. The
+  # values checked are ones OBS resets to its own defaults when it does not accept them.
   assertions = ''
+    obsWroteMarker=RecAudioEncoder
     if [ ! -f ${savedBasicIni} ]; then echo "FAIL: OBS never re-saved ${savedBasicIni}"; exit 1; fi
+    if cmp -s ${renderedBasicIni} ${savedBasicIni}; then
+      echo "FAIL: ${savedBasicIni} is byte-identical to the seeded file -- OBS did not re-save it"
+      exit 1
+    fi
+    if ! grep -q "^$obsWroteMarker=" ${savedBasicIni}; then
+      echo "FAIL: OBS-written key $obsWroteMarker missing -- OBS did not load/re-save the profile"
+      exit 1
+    fi
     saved=$(cat ${savedBasicIni})
     fail=0
     check() { # name expected actual

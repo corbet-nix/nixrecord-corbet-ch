@@ -199,7 +199,7 @@ recorded track; `checks/config-rendering.nix` asserts both at a non-default valu
 
 `programs.nixrecord.profiles.<name>.container` admitted `mkv`/`mp4`/`mov`/`fragmented_mp4`
 but not `hybrid_mp4` — OBS's crash-safe MP4 (remux-on-finalize) recording format, which a live
-Elitebook profile already uses. Before admitting it, it was confirmed against a real OBS binary
+deployment's OBS profile already uses. Before admitting it, it was confirmed against a real OBS binary
 with the same Method 4/5 round-trip technique (OBS Studio 33.0.3 from nixpkgs:
 `/nix/store/…-obs-studio-33.0.3/bin/obs`, `OBS Studio - 33.0.3`):
 
@@ -219,8 +219,9 @@ timeout kill expected), let OBS load and re-save, then read `basic.ini` back:
   itself writes `hybrid_mp4`. A bogus *key* (`BogusControlKey=777`) likewise survived untouched
   in every run, proving the harness itself works.
 - `mkv` seeded the same way round-tripped as `mkv`, and no `AutoRemux` key appeared in the
-  re-saved file under `hybrid_mp4` (the server copy converges `AutoRemux=false` for this
-  container separately; this module adds no `AutoRemux` option here).
+  re-saved file under `hybrid_mp4` (a separate deployment's OBS config converges
+  `AutoRemux=false` for this container; this module adds no `AutoRemux` option here, though
+  converge mode does set it for a `hybrid_mp4` profile).
 
 On that basis `hybrid_mp4` was added to the `container` enum (default stays `mkv`), and
 `checks/config-rendering.nix` asserts a `hybrid_mp4` profile renders `RecFormat2=hybrid_mp4`.
