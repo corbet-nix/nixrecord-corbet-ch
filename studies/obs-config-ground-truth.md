@@ -192,6 +192,36 @@ should pick a step OBS offers (160 default; e.g. 192/256/288). This module rende
 `audioTrackBitrate`, since OBS writes the pair together and `RecTracks=1` makes track 1 the
 recorded track; `checks/config-rendering.nix` asserts both at a non-default value.
 
+## Method 6: confirm `hybrid_mp4` as a `RecFormat2` container value by write/read round-trip
+
+`programs.nixrecord.profiles.<name>.container` admitted `mkv`/`mp4`/`mov`/`fragmented_mp4`
+but not `hybrid_mp4` — OBS's crash-safe MP4 (remux-on-finalize) recording format, which a live
+Elitebook profile already uses. Before admitting it, it was confirmed against a real OBS binary
+with the same Method 4/5 round-trip technique (OBS Studio 33.0.3 from nixpkgs:
+`/nix/store/…-obs-studio-33.0.3/bin/obs`, `OBS Studio - 33.0.3`):
+
+Seed a throwaway `XDG_CONFIG_HOME` with a profile whose `basic.ini` carries
+`RecFormat2=hybrid_mp4` under `[AdvOut]` (and `[SimpleOutput]`), alongside a bogus control key
+`BogusControlKey=777`; launch headless (`QT_QPA_PLATFORM=offscreen … timeout 15 obs
+--disable-shutdown-check --minimize-to-tray --profile <name> --collection <name> --multi`, the
+timeout kill expected), let OBS load and re-save, then read `basic.ini` back:
+
+- With `RecFormat2=hybrid_mp4` seeded, OBS read it back unchanged after re-save in both
+  `[AdvOut]` and `[SimpleOutput]` — not reset, not dropped. (OBS also fills in its own
+  `[SimpleOutput]` defaults, which record the same `RecFormat2=hybrid_mp4`.)
+- With `RecFormat2` removed entirely, OBS rewrote its own default `RecFormat2=hybrid_mp4` in
+  both sections — proving the seeded value was read, not merely preserved.
+- With `RecFormat2=not_a_real_format_xyz` seeded, OBS preserved that bogus string verbatim —
+  the ini writer's unknown-value preservation, distinct from the removal case above where OBS
+  itself writes `hybrid_mp4`. A bogus *key* (`BogusControlKey=777`) likewise survived untouched
+  in every run, proving the harness itself works.
+- `mkv` seeded the same way round-tripped as `mkv`, and no `AutoRemux` key appeared in the
+  re-saved file under `hybrid_mp4` (the server copy converges `AutoRemux=false` for this
+  container separately; this module adds no `AutoRemux` option here).
+
+On that basis `hybrid_mp4` was added to the `container` enum (default stays `mkv`), and
+`checks/config-rendering.nix` asserts a `hybrid_mp4` profile renders `RecFormat2=hybrid_mp4`.
+
 ## What did NOT come back confirmed
 
 Stated here rather than silently omitted, because absence-of-evidence is a genuinely different

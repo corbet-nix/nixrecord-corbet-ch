@@ -38,7 +38,7 @@ The shared `enable` and `package` options are declared as `nixrecord.enable` / `
 | `programs.nixrecord.profiles.<name>.bitrate` | `ints.positive` | required | Video bitrate in Kbps; written when `rateControl` is `CBR` or `VBR`. |
 | `programs.nixrecord.profiles.<name>.keyframeIntervalSeconds` | `ints.positive` | `2` | `keyint_sec` in `recordEncoder.json`. |
 | `programs.nixrecord.profiles.<name>.encoderPreset` | `nullOr str` | `null` | Raw `preset` value passed to the encoder; omitted when null. |
-| `programs.nixrecord.profiles.<name>.container` | `enum [ "mkv" "mp4" "mov" "fragmented_mp4" ]` | `"mkv"` | `RecFormat2` container. |
+| `programs.nixrecord.profiles.<name>.container` | `enum [ "mkv" "mp4" "mov" "fragmented_mp4" "hybrid_mp4" ]` | `"mkv"` | `RecFormat2` container. |
 | `programs.nixrecord.profiles.<name>.outputDirectory` | `nullOr str` | `null` | `RecFilePath`; omitted when null, leaving OBS's own default in effect. |
 | `programs.nixrecord.profiles.<name>.audioCodec` | `enum [ "opus" "aac" ]` | `"opus"` | `RecAudioEncoder` value. |
 | `programs.nixrecord.profiles.<name>.audioTrackBitrate` | `ints.positive` | `160` | Audio bitrate in Kbps; rendered as `FFABitrate` and `Track1Bitrate` in the `[AdvOut]` section of `basic.ini`. |

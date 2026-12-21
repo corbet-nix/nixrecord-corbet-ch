@@ -91,6 +91,15 @@ let
       };
     }).xdg.configFile."obs-studio/basic/profiles/archive/basic.ini".text;
 
+  # `hybrid_mp4` is OBS's crash-safe MP4 (remux-on-finalize) container — confirmed by a live
+  # OBS round-trip (see studies/obs-config-ground-truth.md, Method 6) before admission here.
+  hybridIni =
+    (evalWith {
+      profiles.archive = baseProfile // {
+        container = "hybrid_mp4";
+      };
+    }).xdg.configFile."obs-studio/basic/profiles/archive/basic.ini".text;
+
   has = haystack: needle: lib.hasInfix needle haystack;
 
   scene = lib.findFirst (s: s.id == "scene") null sceneJson.sources;
@@ -120,6 +129,7 @@ let
     "codec resolves to the real, runtime-confirmed av1_ffmpeg_vaapi_tex encoder id" =
       has basicIni "RecEncoder=av1_ffmpeg_vaapi_tex";
     "container defaults to mkv" = has basicIni "RecFormat2=mkv";
+    "container hybrid_mp4 renders RecFormat2=hybrid_mp4" = has hybridIni "RecFormat2=hybrid_mp4";
     "no RecFilePath line when outputDirectory is unset (render only what you set)" =
       !(has basicIni "RecFilePath");
     "audioTrackBitrate renders as FFABitrate/Track1Bitrate in [AdvOut] (192, not OBS's 160 default)" =

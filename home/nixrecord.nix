@@ -459,6 +459,7 @@ let
           "mp4"
           "mov"
           "fragmented_mp4"
+          "hybrid_mp4"
         ];
         default = "mkv";
         description = ''
@@ -466,7 +467,8 @@ let
           specifically (crash-safe and resumable — a `.mkv` from a killed process still plays;
           an interrupted `.mp4` frequently does not) and this module's default for the same
           reason. Remux to mp4/mov after the fact if you need it for editing-software
-          compatibility; OBS ships a "Remux" tool for exactly that.
+          compatibility; OBS ships a "Remux" tool for exactly that. `hybrid_mp4` is OBS's
+          crash-safe MP4 (remux-on-finalize) container, confirmed by round-trip.
         '';
       };
 
