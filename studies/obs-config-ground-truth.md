@@ -15,10 +15,12 @@ suggested.
 Methods 1-3 are reproducible end-to-end via
 [`../experiments/obs-headless-probe.sh`](../experiments/obs-headless-probe.sh). Method 4 (feeding
 this module's OWN rendered output back into a headless OBS) was run ad hoc against a `nix eval`
-of `home/nixrecord.nix` during development rather than scripted into `experiments/` — a real gap;
-turning it into a rerunnable script (ideally the same one `checks/config-rendering.nix` could
-eventually call from inside `nix flake check`, per that check's own header) is the natural next
-step here, not yet done.
+of `home/nixrecord.nix` during development; it is now scripted as
+[`../checks/config-accepted.nix`](../checks/config-accepted.nix), which `nix flake check` runs on
+x86_64-linux: it renders a representative profile, launches the real nixpkgs `obs-studio` binary
+headless against it, and asserts OBS accepted and kept the encoder, container, canvas and audio
+bitrate keys it wrote back. That check prints `obs --version` into its build log, so which binary
+it ran against is recorded rather than assumed.
 
 Performed against OBS Studio 32.1.2 (Arch `extra/obs-studio`, package `32.1.2-7.1`); a version
 bump could move any of this, which is exactly why the script is kept runnable rather than this
@@ -174,7 +176,8 @@ why a bare `strings bin/obs` finds nothing): `FFABitrate` and per-track `Track1B
 `Track6Bitrate` are real literals; `AABitrate` and `RecAudioBitrate` are not present at all.
 
 Confirmation used the Method 4 technique against OBS Studio 33.0.3 from nixpkgs (note: a newer
-binary than the 32.1.2 this document's Methods 1–4 used): seed a profile in a throwaway
+binary than the 32.1.2 this document's Methods 1–4 used; `checks/config-accepted.nix` records
+which OBS version it runs against for the same reason): seed a profile in a throwaway
 `XDG_CONFIG_HOME`, launch headless under `xvfb-run` with `--profile <name> --collection <name>
 --multi`, let OBS load and re-save, and read `basic.ini` back. Two controls make the result a
 round-trip rather than mere preservation (OBS's ini writer preserves unknown keys — a bogus

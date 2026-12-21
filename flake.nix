@@ -135,15 +135,16 @@
       # nixscroll's own flake.nix comment for the exact mechanism. This closes that gap the same
       # way nixscroll's checks/ does: evaluate the module for real and inspect what it renders.
       #
-      # NOT INCLUDED (yet): a real-OBS-binary acceptance check in the style of nixscroll's
-      # `checks/config-accepted.nix`, which shells out to the real `scroll` binary inside the
-      # Nix build sandbox. The equivalent validation for this repo — actually launching OBS
-      # headless (`QT_QPA_PLATFORM=offscreen`) against a rendered profile/scene and grepping its
-      # log — was done, and worked, but was done BY HAND against the system OBS package on a live
-      # box, not inside `nix flake check`'s sandbox (no display, no PipeWire socket, no
-      # substituted `pkgs.obs-studio` build verified fast enough to commit to here). See
-      # `studies/obs-config-ground-truth.md` for the full methodology and results, and the
-      # project README's Status section for this as an open item.
+      # INCLUDED: `checks/config-accepted.nix`, in the style of nixscroll's check of the same
+      # name, launches the real nixpkgs `obs-studio` binary headless
+      # (`QT_QPA_PLATFORM=offscreen`) against a rendered profile/scene and reads back what OBS
+      # accepted and re-saved. It is offered on x86_64-linux only: OBS is a heavy native build
+      # and the check executes its binary, so it is narrowed exactly as the cluster checks are
+      # rather than declared on aarch64-linux where `nix flake check` would silently skip it.
+      # The check's own build log prints `obs --version`, because the study's Methods 1-4 ran on
+      # OBS 32.1.2 while Methods 5-6 and this check run the nixpkgs build (33.0.3 at the time of
+      # writing) -- the version gap stays visible rather than hidden. See
+      # `studies/obs-config-ground-truth.md` for the full methodology and results.
       checks = forAllSystems (
         system:
         let
@@ -162,6 +163,12 @@
         # above, one plane over: `nix flake check` evaluates `nixidyModules` no more than it
         # evaluates the home-manager ones, so the module is rendered here for real and read back.
         // lib.optionalAttrs (lib.elem system clusterSystems) {
+          # Launches the real OBS binary against this module's rendered output and asserts it
+          # accepted (and kept) the encoder, container, canvas and audio-bitrate keys.
+          config-accepted = import ./checks/config-accepted.nix {
+            inherit pkgs nixrecordModule;
+          };
+
           # The cluster module's own resolution and every guard it makes, in BOTH directions: an
           # empty surface renders nothing, a declared one resolves, and each refusal gets a
           # declaration that must be refused.

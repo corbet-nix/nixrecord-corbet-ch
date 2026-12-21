@@ -2,10 +2,9 @@
 # Evaluates home/nixrecord.nix for real against a minimal home-manager stub, and asserts what it
 # renders — the same "Nix inspecting Nix" tier nixscroll's checks/layout-outputs.nix and
 # checks/startup-contract.nix are: this proves the module renders what it INTENDS, not that OBS
-# agrees. It does NOT replace a real-binary acceptance check (nixscroll's own
-# checks/config-accepted.nix asks the real `scroll` binary; this repo has no equivalent yet — see
-# flake.nix's own comment on `checks` and studies/obs-config-ground-truth.md for the manual
-# validation that stands in for one today).
+# agrees. It does NOT replace a real-binary acceptance check: that is
+# checks/config-accepted.nix, which launches the real OBS binary against this same rendered
+# output (see flake.nix's own comment on `checks` and studies/obs-config-ground-truth.md).
 #
 # WHY THIS FILE EXISTS AT ALL: `nix flake check` does not evaluate `homeManagerModules` — see
 # nixscroll's own checks/startup-contract.nix header for the exact mechanism (unchanged here). A
