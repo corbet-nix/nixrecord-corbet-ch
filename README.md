@@ -8,7 +8,7 @@ The repository is part of the nix* family. It owns capture of real-world sources
 
 | Output | Contents |
 |---|---|
-| `homeManagerModules.nixrecord`, `.default`, `.install` | `home/nixrecord.nix`: generates OBS profile and scene files under the XDG config directory. Installs nothing. |
+| `homeManagerModules.nixrecord`, `.default`, `.install` | `home/nixrecord.nix`: generates OBS profile and scene files under the XDG config directory (whole-file by default; `converge = true` profiles converge key by key at activation instead). Installs nothing. |
 | `nixosModules.nixrecord`, `.default`, `.install` | Imports `modules/nixos.nix` (installs `nixrecord.package` when `nixrecord.enable` is true) and `modules/nixos-catalogue.nix` (installs the selected catalogue entries into `environment.systemPackages`). |
 | `systemManagerModules.nixrecord`, `.default`, `.install` | `modules/system-manager.nix`: writes OBS and VAAPI driver package names into `nixarch.packages.pacman` when `nixrecord.install.enable` is true, and exposes the catalogue selections and resolved package lists. |
 | `nixidyModules.nixrecord`, `.default` | `nixk3s.lib.mkConsumerModule { namespace = "nixrecord"; catalogue = self.lib.applications; }`: the cluster declaration surface. |
@@ -37,6 +37,7 @@ The shared `enable` and `package` options are declared as `nixrecord.enable` / `
 | `programs.nixrecord.profiles.<name>.rateControl` | `enum [ "CBR" "VBR" ]` | `"CBR"` | `rate_control` value in `recordEncoder.json`. |
 | `programs.nixrecord.profiles.<name>.bitrate` | `ints.positive` | required | Video bitrate in Kbps; written when `rateControl` is `CBR` or `VBR`. |
 | `programs.nixrecord.profiles.<name>.keyframeIntervalSeconds` | `ints.positive` | `2` | `keyint_sec` in `recordEncoder.json`. |
+| `programs.nixrecord.profiles.<name>.converge` | `bool` | `false` | Opt-in key-by-key converge mode: no whole-file `basic.ini`/`recordEncoder.json`; an activation step sets exactly the declared keys at activation (see Converge mode). |
 | `programs.nixrecord.profiles.<name>.encoderPreset` | `nullOr str` | `null` | Raw `preset` value passed to the encoder; omitted when null. |
 | `programs.nixrecord.profiles.<name>.container` | `enum [ "mkv" "mp4" "mov" "fragmented_mp4" "hybrid_mp4" ]` | `"mkv"` | `RecFormat2` container. |
 | `programs.nixrecord.profiles.<name>.outputDirectory` | `nullOr str` | `null` | `RecFilePath`; omitted when null, leaving OBS's own default in effect. |
@@ -101,7 +102,7 @@ Hardening (capability drop, privilege escalation and root filesystem) is derived
 
 ## What it renders
 
-For every profile `<name>` and every fallback profile `<name>-fallback-<codec>`, the home-manager module writes three files under the XDG config directory:
+For every profile `<name>` and every fallback profile `<name>-fallback-<codec>`, the home-manager module writes up to three files under the XDG config directory (a converged profile writes only the scene file whole-file and converges the other two at activation — see Converge mode):
 
 - `obs-studio/basic/profiles/<name>/basic.ini`
 - `obs-studio/basic/profiles/<name>/recordEncoder.json`
@@ -133,7 +134,11 @@ Each scene collection contains one scene named `Scene` with an empty item list. 
 - `AuxAudioDevice1` with id `pulse_input_capture` when `audio.micSink` is set or `audio.followSystemDefault` is true.
 - `device_id` is the configured node name, or the literal `"default"` when `audio.followSystemDefault` is true.
 
-If both audio names are null and `followSystemDefault` is false, no audio source is rendered. Setting `followSystemDefault` while both names are null populates a failing assertion. The module never writes `global.ini` or `user.ini`.
+If both audio names are null and `followSystemDefault` is false, no audio source is rendered. Setting `followSystemDefault` while both names are null populates a failing assertion. On the default (non-converged) path the module never writes `global.ini` or `user.ini`; a converged profile may touch `user.ini` only to select itself while no selection exists there yet (see Converge mode).
+
+### Converge mode
+
+OBS rewrites `basic.ini` and `recordEncoder.json` itself whenever Settings are saved, so a whole-file store symlink is clobbered by the first save. A profile with `converge = true` therefore emits no `xdg.configFile` entry for those two files; instead, at activation, a step converges exactly the declared keys in place with `crudini --ini-options=nospace --set` (the same key set whole-file rendering emits, plus `[Video] AutoRemux=false` only when `container = "hybrid_mp4"` and `[SimpleOutput] FilePath` only when `outputDirectory` is set) and merges `recordEncoder.json` with `jq '. + $declared'`, leaving every other key, comment and profile alone. The scene collection stays whole-file in both modes. Selection in `user.ini` (`[Basic] Profile`/`ProfileDir`) is set only while unset, after which OBS owns the choice; off by default.
 
 ## Catalogues
 

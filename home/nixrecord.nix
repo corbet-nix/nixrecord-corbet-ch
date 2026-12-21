@@ -33,10 +33,21 @@
 # here (network buffering, replay buffer, multiple audio tracks, stream targets, hotkeys, ...).
 # This module's scope is the one job stated in this repo's README: turn a named recording
 # INTENT into the two files above. Anything else goes through a scene collection or profile you
-# edit by hand in OBS — this module only ever writes files under its own named profiles/scenes,
-# never touches `global.ini`/`user.ini` (OBS's own last-used-selection and window-layout state —
-# see README's "Not managed").
-{ lib, config, ... }:
+# edit by hand in OBS. By default this module only ever writes files under its own named
+# profiles/scenes and never touches `global.ini`/`user.ini` (OBS's own last-used-selection and
+# window-layout state — see README's "Not managed"). A profile with `converge = true` is the
+# one exception: OBS rewrites `basic.ini`/`recordEncoder.json` itself on a Settings save, so a
+# whole-file store symlink is clobbered by the first save. A converged profile emits no
+# `xdg.configFile` entry for those two files; instead a Home Manager activation step sets
+# exactly the declared keys in place and leaves every other key, comment and profile alone
+# (see the `converge` option below), and may touch `user.ini` only to select the profile
+# while no selection exists there yet.
+{
+  lib,
+  config,
+  pkgs,
+  ...
+}:
 let
   # enable/package now live in the shared nixrecord.* namespace declared by
   # modules/nixrecord.nix (imported below); the Home Manager profile surface
@@ -315,6 +326,205 @@ let
       }
     );
 
+  # ── converge mode (per-profile `converge = true`) ──────────────────────────────────────────
+  # A converged profile emits no `xdg.configFile` entry for its `basic.ini`/`recordEncoder.json`;
+  # this renders the activation step that sets exactly the declared keys in place instead.
+  # Key set: the same keys `renderBasicIni` emits (reused, not a second table), plus
+  # `[Video] AutoRemux=false` only when `container = "hybrid_mp4"` and `[SimpleOutput] FilePath`
+  # (same value as `RecFilePath`) only when `outputDirectory` is set — both follow the server
+  # copy's mapping, the "render only what you set" rule applied unchanged. `recordEncoder.json`
+  # is merged with `jq '. + $declared'` over exactly `renderRecordEncoderJson`'s keys for the
+  # profile. The paths are expanded here against `config.home.homeDirectory` (the home-manager
+  # default `xdg.configFile` targets); seeding `${XDG_CONFIG_HOME}` differently than
+  # `${homeDirectory}/.config` is a proof-scratch concern, handled in the proof by substituting
+  # the home directory before running the same script text.
+  esc = lib.escapeShellArg;
+
+  convergeKeys =
+    name: p:
+    (
+      [
+        [
+          "General"
+          "Name"
+          name
+        ]
+        [
+          "Video"
+          "BaseCX"
+          (toString p.canvas.width)
+        ]
+        [
+          "Video"
+          "BaseCY"
+          (toString p.canvas.height)
+        ]
+        [
+          "Video"
+          "OutputCX"
+          (toString p.canvas.width)
+        ]
+        [
+          "Video"
+          "OutputCY"
+          (toString p.canvas.height)
+        ]
+        [
+          "Video"
+          "FPSType"
+          "0"
+        ]
+        [
+          "Video"
+          "FPSCommon"
+          p.fps
+        ]
+        [
+          "Video"
+          "ColorFormat"
+          "NV12"
+        ]
+        [
+          "Video"
+          "ColorSpace"
+          "709"
+        ]
+        [
+          "Video"
+          "ColorRange"
+          "Partial"
+        ]
+        [
+          "Video"
+          "ScaleType"
+          "bicubic"
+        ]
+        [
+          "Output"
+          "Mode"
+          "Advanced"
+        ]
+        [
+          "AdvOut"
+          "RecType"
+          "Standard"
+        ]
+        [
+          "AdvOut"
+          "RecFormat2"
+          p.container
+        ]
+        [
+          "AdvOut"
+          "RecEncoder"
+          codecEncoderId.${p.codec}
+        ]
+        [
+          "AdvOut"
+          "RecAudioEncoder"
+          audioEncoderId.${p.audioCodec}
+        ]
+        [
+          "AdvOut"
+          "RecTracks"
+          "1"
+        ]
+        [
+          "AdvOut"
+          "FFABitrate"
+          (toString p.audioTrackBitrate)
+        ]
+        [
+          "AdvOut"
+          "Track1Bitrate"
+          (toString p.audioTrackBitrate)
+        ]
+      ]
+      ++ lib.optional (p.container == "hybrid_mp4") [
+        "Video"
+        "AutoRemux"
+        "false"
+      ]
+      ++ lib.optionals (p.outputDirectory != null) [
+        [
+          "AdvOut"
+          "RecFilePath"
+          p.outputDirectory
+        ]
+        [
+          "SimpleOutput"
+          "FilePath"
+          p.outputDirectory
+        ]
+      ]
+    );
+
+  # The declared `recordEncoder.json` keys for one profile — the same key set
+  # `renderRecordEncoderJson` emits (rate_control, bitrate for CBR/VBR, keyint_sec, and
+  # preset/device when set), derived directly from the profile record so a fallback sibling's
+  # resolved codec is honoured. Read back through a `toJSON`/`fromJSON` round-trip so the
+  # merged override object is exactly what whole-file rendering would write.
+  renderRecordEncoderOverrides =
+    p:
+    builtins.fromJSON (
+      builtins.toJSON (
+        {
+          rate_control = p.rateControl;
+        }
+        // (if p.rateControl == "CBR" || p.rateControl == "VBR" then { bitrate = p.bitrate; } else { })
+        // {
+          keyint_sec = p.keyframeIntervalSeconds;
+        }
+        // lib.optionalAttrs (p.encoderPreset != null) { preset = p.encoderPreset; }
+        // lib.optionalAttrs (p.codec != "software" && cfg.encoder.device != null) {
+          device = cfg.encoder.device;
+        }
+      )
+    );
+
+  # The activation body for one converged profile, as plain script text (so a check can read
+  # back exactly what will run). Wrapped in a subshell so its `set -eu` and PATH export stay
+  # inside this entry and never leak into neighbouring activation entries.
+  renderConvergeScript =
+    name: p:
+    let
+      base = "${config.home.homeDirectory}/.config/obs-studio";
+      userIni = "${base}/user.ini";
+      profileDir = "${base}/basic/profiles/${name}";
+      basicIni = "${profileDir}/basic.ini";
+      encoderJson = "${profileDir}/recordEncoder.json";
+    in
+    ''
+      (
+      set -eu
+      export PATH=${
+        lib.makeBinPath [
+          pkgs.crudini
+          pkgs.coreutils
+          pkgs.util-linux
+          pkgs.jq
+        ]
+      }
+      install -d -m 0755 ${esc profileDir}
+      if [ -e ${esc userIni} ]; then
+        crudini --del ${esc userIni} General Profile 2>/dev/null || true
+        crudini --del ${esc userIni} General ProfileDir 2>/dev/null || true
+      fi
+      if ! crudini --get ${esc userIni} Basic Profile > /dev/null 2>&1; then
+        crudini --ini-options=nospace --set ${esc userIni} Basic Profile ${esc name}
+        crudini --ini-options=nospace --set ${esc userIni} Basic ProfileDir ${esc name}
+      fi
+      ${lib.concatMapStringsSep "\n" (
+        k:
+        "crudini --ini-options=nospace --set ${esc basicIni} ${esc (builtins.elemAt k 0)} ${esc (builtins.elemAt k 1)} ${esc (builtins.elemAt k 2)}"
+      ) (convergeKeys name p)}
+      enc=${esc encoderJson}
+      current=$(cat "$enc" 2>/dev/null) && printf '%s' "$current" | jq -e 'type == "object"' > /dev/null 2>&1 || current='{}'
+      printf '%s' "$current" | jq --argjson declared ${esc (builtins.toJSON (renderRecordEncoderOverrides p))} '. + $declared' > "$enc.new"
+      mv -f "$enc.new" "$enc"
+      )
+    '';
+
   fpsCommonValues = [
     "10"
     "20"
@@ -437,6 +647,27 @@ let
         type = types.ints.positive;
         default = 2;
         description = "`keyint_sec` in the rendered recordEncoder.json. 2s is OBS's own long-standing default.";
+      };
+
+      converge = mkOption {
+        type = types.bool;
+        default = false;
+        description = ''
+          Opt-in per-profile converge mode (default off; whole-file rendering unchanged when
+          off). OBS rewrites `basic.ini`/`recordEncoder.json` itself whenever Settings are
+          saved, so a whole-file store symlink is clobbered by the first save. With this on,
+          the profile emits NO `xdg.configFile` entry for its `basic.ini`/`recordEncoder.json`
+          (the scene collection stays whole-file in both modes); instead a Home Manager
+          activation step converges exactly the declared keys at activation and leaves every
+          other key, comment and profile alone: `basic.ini` key by key with
+          `crudini --ini-options=nospace --set` for the same key set `renderBasicIni` emits,
+          plus `[Video] AutoRemux=false` only when `container = "hybrid_mp4"` and
+          `[SimpleOutput] FilePath` (same value, only when `outputDirectory` is set); and
+          `recordEncoder.json` by merging the declared keys into the current file with
+          `jq '. + $declared'`. Profile selection: set `[Basic] Profile`/`ProfileDir` in
+          `user.ini` only while unset (and delete the stale `[General]` copies OBS never
+          reads) — after that OBS owns the selection and a menu switch is never undone.
+        '';
       };
 
       encoderPreset = mkOption {
@@ -622,21 +853,42 @@ in
       ) profileNames;
     in
     {
+      # A converged profile emits no `xdg.configFile` entry for its
+      # `basic.ini`/`recordEncoder.json` — the activation entries below converge them key by
+      # key instead, so the two mechanisms can never fight over one file. The scene
+      # collection stays whole-file in both modes.
       xdg.configFile = lib.listToAttrs (
-        lib.concatMap ({ name, profile }: [
-          {
-            name = "obs-studio/basic/profiles/${name}/basic.ini";
-            value.text = renderBasicIni name profile;
+        lib.concatMap (
+          { name, profile }:
+          [
+            {
+              name = "obs-studio/basic/scenes/${name}.json";
+              value.text = renderSceneCollection name profile;
+            }
+          ]
+          ++ lib.optionals (!profile.converge) [
+            {
+              name = "obs-studio/basic/profiles/${name}/basic.ini";
+              value.text = renderBasicIni name profile;
+            }
+            {
+              name = "obs-studio/basic/profiles/${name}/recordEncoder.json";
+              value.text = renderRecordEncoderJson profile;
+            }
+          ]
+        ) expandedProfiles
+      );
+
+      # One activation entry per converged profile (fallbacks included, under their
+      # `<name>-fallback-<codec>` names); `{}` when no profile converges.
+      home.activation = lib.listToAttrs (
+        lib.concatMap (
+          { name, profile }:
+          lib.optional profile.converge {
+            name = "nixrecordConverge-${name}";
+            value = lib.hm.dag.entryAfter [ "writeBoundary" ] (renderConvergeScript name profile);
           }
-          {
-            name = "obs-studio/basic/profiles/${name}/recordEncoder.json";
-            value.text = renderRecordEncoderJson profile;
-          }
-          {
-            name = "obs-studio/basic/scenes/${name}.json";
-            value.text = renderSceneCollection name profile;
-          }
-        ]) expandedProfiles
+        ) expandedProfiles
       );
 
       assertions = [

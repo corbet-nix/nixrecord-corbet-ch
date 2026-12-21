@@ -43,6 +43,17 @@ let
         type = lib.types.listOf lib.types.anything;
         default = [ ];
       };
+      # Declared (empty by default) so the module's converge activation definitions resolve
+      # against this stub exactly as they do against real home-manager; an option path with
+      # no declaration errors even when its definition is empty or conditioned off.
+      home.activation = lib.mkOption {
+        type = lib.types.attrsOf lib.types.anything;
+        default = { };
+      };
+      home.homeDirectory = lib.mkOption {
+        type = lib.types.str;
+        default = "/home/example";
+      };
       assertions = lib.mkOption {
         type = lib.types.listOf lib.types.anything;
         default = [ ];

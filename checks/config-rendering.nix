@@ -25,6 +25,14 @@ let
         type = lib.types.listOf lib.types.anything;
         default = [ ];
       };
+      home.homeDirectory = lib.mkOption {
+        type = lib.types.str;
+        default = "/home/example";
+      };
+      home.activation = lib.mkOption {
+        type = lib.types.attrsOf lib.types.anything;
+        default = { };
+      };
       assertions = lib.mkOption {
         type = lib.types.listOf lib.types.anything;
         default = [ ];
@@ -35,6 +43,15 @@ let
       };
     };
   };
+
+  # The real home-manager `lib.hm.dag.entryAfter` returns `{ text, deps }`; the stub's
+  # `lib` above carries a minimal stand-in so the converge assertions can read the activation
+  # text back. Injected via `specialArgs` so the module under test sees the extended lib.
+  libWithDag = lib.extend (
+    _super: _self: {
+      hm.dag.entryAfter = deps: text: { inherit text deps; };
+    }
+  );
 
   baseProfile = {
     canvas = {
@@ -66,7 +83,10 @@ let
           // extraConfig;
         }
       ];
-      specialArgs = { inherit pkgs; };
+      specialArgs = {
+        inherit pkgs;
+        lib = libWithDag;
+      };
     }).config;
 
   cfgOut = (evalWith { }).xdg.configFile;
@@ -98,6 +118,49 @@ let
         container = "hybrid_mp4";
       };
     }).xdg.configFile."obs-studio/basic/profiles/archive/basic.ini".text;
+
+  # ── converge mode ──────────────────────────────────────────────────────────────────────────
+  # A converged profile (`converge = true`): no whole-file entries for basic.ini/
+  # recordEncoder.json, an activation step converging the declared keys, and the scene stays
+  # whole-file. The fixture has outputDirectory set and container hybrid_mp4, so both
+  # conditional keys must appear; the negative controls below (mkv, no outputDirectory)
+  # must omit both.
+  convergedProfile = baseProfile // {
+    converge = true;
+    container = "hybrid_mp4";
+    outputDirectory = "/tmp/nixrecord-check-out";
+  };
+  convergedCfg = evalWith { profiles.archive = convergedProfile; };
+  convergedFiles = convergedCfg.xdg.configFile;
+  convergedScript = convergedCfg.home.activation."nixrecordConverge-archive".text;
+  convergedFallbackScript =
+    convergedCfg.home.activation."nixrecordConverge-archive-fallback-hevc".text;
+
+  noOutHybridCfg = evalWith {
+    profiles.archive = baseProfile // {
+      converge = true;
+      container = "hybrid_mp4";
+    };
+  };
+  noOutHybridScript = noOutHybridCfg.home.activation."nixrecordConverge-archive".text;
+
+  mkvOutCfg = evalWith {
+    profiles.archive = baseProfile // {
+      converge = true;
+      outputDirectory = "/tmp/nixrecord-check-out";
+    };
+  };
+  mkvOutScript = mkvOutCfg.home.activation."nixrecordConverge-archive".text;
+
+  # A non-converged profile in the same evaluation is unaffected.
+  mixedCfg = evalWith {
+    profiles.archive = convergedProfile;
+    profiles.standalone = baseProfile // {
+      fallbackCodecs = [ ];
+    };
+  };
+  mixedFiles = mixedCfg.xdg.configFile;
+  mixedBasicIni = mixedFiles."obs-studio/basic/profiles/standalone/basic.ini".text;
 
   has = haystack: needle: lib.hasInfix needle haystack;
 
@@ -197,6 +260,44 @@ let
         failing = lib.filter (a: !a.assertion) badAssertions;
       in
       lib.length failing == 1 && has (lib.head failing).message "followSystemDefault";
+
+    # ── converge mode ──────────────────────────────────────────────────────────────────────
+    "converged profile emits no xdg.configFile entry for basic.ini or recordEncoder.json" =
+      !(convergedFiles ? "obs-studio/basic/profiles/archive/basic.ini")
+      && !(convergedFiles ? "obs-studio/basic/profiles/archive/recordEncoder.json");
+    "converged profile keeps its scene collection whole-file" =
+      convergedFiles ? "obs-studio/basic/scenes/archive.json";
+    "converged activation converges RecEncoder with the resolved encoder id" =
+      has convergedScript "crudini --ini-options=nospace --set"
+      && has convergedScript "av1_ffmpeg_vaapi_tex";
+    "RecFilePath is converged iff outputDirectory is set (both directions)" =
+      has convergedScript "RecFilePath" && !(has noOutHybridScript "RecFilePath");
+    "[SimpleOutput] FilePath is converged iff outputDirectory is set (both directions)" =
+      has convergedScript "FilePath" && !(has noOutHybridScript "FilePath");
+    "[Video] AutoRemux=false is converged iff container = hybrid_mp4 (both directions)" =
+      has convergedScript "AutoRemux" && !(has mkvOutScript "AutoRemux");
+    "converged activation merges recordEncoder.json with jq '. + \$declared'" =
+      has convergedScript "'. + \$declared'" && has convergedScript "jq -e 'type == \"object\"'";
+    "converged activation carries the profile's encoder keys in the declared merge" =
+      has convergedScript "\"rate_control\":\"CBR\""
+      && has convergedScript "\"bitrate\":16000"
+      && has convergedScript "\"keyint_sec\":2";
+    "converged activation sets user.ini selection only while unset" =
+      has convergedScript "crudini --get"
+      && has convergedScript "if ! crudini --get"
+      && has convergedScript "Basic Profile";
+    "fallbackCodecs siblings of a converged profile converge under their fallback names" =
+      convergedFallbackScript != null
+      && has convergedFallbackScript "archive-fallback-hevc"
+      && has convergedFallbackScript "hevc_ffmpeg_vaapi_tex"
+      && !(convergedFiles ? "obs-studio/basic/profiles/archive-fallback-hevc/basic.ini")
+      && !(convergedFiles ? "obs-studio/basic/profiles/archive-fallback-hevc/recordEncoder.json");
+    "a non-converged profile in the same evaluation is unaffected (whole-file entries present, byte-identical modulo its own [General] Name)" =
+      mixedFiles ? "obs-studio/basic/profiles/standalone/basic.ini"
+      && mixedFiles ? "obs-studio/basic/profiles/standalone/recordEncoder.json"
+      && (mixedBasicIni == builtins.replaceStrings [ "Name=archive" ] [ "Name=standalone" ] basicIni);
+    "default (non-converged) evaluation registers no converge activation" =
+      !((evalWith { }).home.activation ? "nixrecordConverge-archive");
 
     # ── non-vacuity ────────────────────────────────────────────────────────────────────────
     "rendered basic.ini is real and non-trivial" = lib.stringLength basicIni > 50;
