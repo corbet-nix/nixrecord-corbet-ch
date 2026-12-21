@@ -496,7 +496,10 @@ let
           Kbps for the recorded audio track, rendered as `FFABitrate` and `Track1Bitrate` in the
           `[AdvOut]` section of `basic.ini` (both at this value — OBS writes the pair together, and
           `RecTracks=1` means track 1 is the recorded track). 160 is a reasonable, commonly-used
-          default for either codec at this default.
+          default for either codec at this default. OBS only honours its offered bitrate steps
+          (160 default; e.g. 192/256/288) and resets other values on load — a live round-trip
+          showed invalid steps such as 111/222/333/444 do not survive a load/re-save (study
+          Method 5) — so pick a step OBS offers.
         '';
       };
 

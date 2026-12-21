@@ -102,6 +102,21 @@ let
 
   has = haystack: needle: lib.hasInfix needle haystack;
 
+  # The `[AdvOut]` section of a rendered `basic.ini`: the text after its header, up to the next
+  # section header (or end of file). A missing `[AdvOut]` yields "" so the assertion fails
+  # rather than evaluating to a stray tail.
+  advOutSection =
+    ini:
+    let
+      parts = lib.splitString "[AdvOut]" ini;
+    in
+    if lib.length parts < 2 then "" else lib.head (lib.splitString "\n[" (builtins.elemAt parts 1));
+
+  # Section-scoped containment: the needle must appear inside `[AdvOut]`, not merely somewhere
+  # in the file — so a `FFABitrate`/`Track1Bitrate` drift out of `[AdvOut]` fails here even
+  # though an unscoped `hasInfix` over the whole `basic.ini` would still pass.
+  hasInAdvOut = ini: needle: has (advOutSection ini) needle;
+
   scene = lib.findFirst (s: s.id == "scene") null sceneJson.sources;
   items = scene.settings.items;
 
@@ -133,9 +148,9 @@ let
     "no RecFilePath line when outputDirectory is unset (render only what you set)" =
       !(has basicIni "RecFilePath");
     "audioTrackBitrate renders as FFABitrate/Track1Bitrate in [AdvOut] (192, not OBS's 160 default)" =
-      has basicIni "FFABitrate=192" && has basicIni "Track1Bitrate=192";
+      hasInAdvOut basicIni "FFABitrate=192" && hasInAdvOut basicIni "Track1Bitrate=192";
     "audioTrackBitrate is read from the option, not hardcoded (256 renders 256)" =
-      has altBitrateIni "FFABitrate=256" && has altBitrateIni "Track1Bitrate=256";
+      hasInAdvOut altBitrateIni "FFABitrate=256" && hasInAdvOut altBitrateIni "Track1Bitrate=256";
 
     # ── fallback profiles ──────────────────────────────────────────────────────────────────
     "fallbackCodecs renders one full sibling profile per entry, same canvas" =
@@ -143,10 +158,10 @@ let
     "the software fallback resolves to obs_x264, not a vaapi id" =
       has fallbackSoftwareIni "RecEncoder=obs_x264";
     "fallback siblings carry the same audio bitrate keys (same profile record)" =
-      has fallbackHevcIni "FFABitrate=192"
-      && has fallbackHevcIni "Track1Bitrate=192"
-      && has fallbackSoftwareIni "FFABitrate=192"
-      && has fallbackSoftwareIni "Track1Bitrate=192";
+      hasInAdvOut fallbackHevcIni "FFABitrate=192"
+      && hasInAdvOut fallbackHevcIni "Track1Bitrate=192"
+      && hasInAdvOut fallbackSoftwareIni "FFABitrate=192"
+      && hasInAdvOut fallbackSoftwareIni "Track1Bitrate=192";
 
     # ── recordEncoder.json ────────────────────────────────────────────────────────────────
     "rate_control and bitrate render for CBR" =
