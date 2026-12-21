@@ -50,6 +50,7 @@ let
     ];
     rateControl = "CBR";
     bitrate = 16000;
+    audioTrackBitrate = 192;
   };
 
   evalWith =
@@ -79,6 +80,16 @@ let
 
   fallbackHevcIni = cfgOut."obs-studio/basic/profiles/archive-fallback-hevc/basic.ini".text;
   fallbackSoftwareIni = cfgOut."obs-studio/basic/profiles/archive-fallback-software/basic.ini".text;
+
+  # A second eval with a different audioTrackBitrate, proving the rendered value tracks the
+  # option rather than being a constant (192 in `baseProfile` above already cannot be OBS's
+  # own 160 default passing by accident; this proves changing it changes the output).
+  altBitrateIni =
+    (evalWith {
+      profiles.archive = baseProfile // {
+        audioTrackBitrate = 256;
+      };
+    }).xdg.configFile."obs-studio/basic/profiles/archive/basic.ini".text;
 
   has = haystack: needle: lib.hasInfix needle haystack;
 
@@ -111,12 +122,21 @@ let
     "container defaults to mkv" = has basicIni "RecFormat2=mkv";
     "no RecFilePath line when outputDirectory is unset (render only what you set)" =
       !(has basicIni "RecFilePath");
+    "audioTrackBitrate renders as FFABitrate/Track1Bitrate in [AdvOut] (192, not OBS's 160 default)" =
+      has basicIni "FFABitrate=192" && has basicIni "Track1Bitrate=192";
+    "audioTrackBitrate is read from the option, not hardcoded (256 renders 256)" =
+      has altBitrateIni "FFABitrate=256" && has altBitrateIni "Track1Bitrate=256";
 
     # ── fallback profiles ──────────────────────────────────────────────────────────────────
     "fallbackCodecs renders one full sibling profile per entry, same canvas" =
       has fallbackHevcIni "RecEncoder=hevc_ffmpeg_vaapi_tex" && has fallbackHevcIni "BaseCX=1920";
     "the software fallback resolves to obs_x264, not a vaapi id" =
       has fallbackSoftwareIni "RecEncoder=obs_x264";
+    "fallback siblings carry the same audio bitrate keys (same profile record)" =
+      has fallbackHevcIni "FFABitrate=192"
+      && has fallbackHevcIni "Track1Bitrate=192"
+      && has fallbackSoftwareIni "FFABitrate=192"
+      && has fallbackSoftwareIni "Track1Bitrate=192";
 
     # ── recordEncoder.json ────────────────────────────────────────────────────────────────
     "rate_control and bitrate render for CBR" =

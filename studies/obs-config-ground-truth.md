@@ -165,6 +165,33 @@ either. Kept as-is on that basis, but flagged here rather than asserted with the
 as the encoder correction: this repo has NOT yet run this exact check inside a real desktop
 session with a live portal, which is the only way to close this gap completely.
 
+## Method 5: confirm the audio-bitrate key by write/read round-trip
+
+`programs.nixrecord.profiles.<name>.audioTrackBitrate` was declared but rendered nowhere, because
+no audio-bitrate key had been confirmed. Candidates from `strings` on the real frontend binary
+(`.obs-wrapped` in the nixpkgs `obs-studio` build — `bin/obs` there is a small launcher, which is
+why a bare `strings bin/obs` finds nothing): `FFABitrate` and per-track `Track1Bitrate` …
+`Track6Bitrate` are real literals; `AABitrate` and `RecAudioBitrate` are not present at all.
+
+Confirmation used the Method 4 technique against OBS Studio 33.0.3 from nixpkgs (note: a newer
+binary than the 32.1.2 this document's Methods 1–4 used): seed a profile in a throwaway
+`XDG_CONFIG_HOME`, launch headless under `xvfb-run` with `--profile <name> --collection <name>
+--multi`, let OBS load and re-save, and read `basic.ini` back. Two controls make the result a
+round-trip rather than mere preservation (OBS's ini writer preserves unknown keys — a bogus
+`BogusControlKey=777` seeded alongside survived untouched):
+
+- With `FFABitrate`, `Track1Bitrate`, `AABitrate`, `RecAudioBitrate` all removed, OBS re-wrote
+  `FFABitrate=160` and `Track1Bitrate=160` (its defaults) in `[AdvOut]` — the keys OBS itself
+  writes, in that section.
+- With `FFABitrate=192` and `Track1Bitrate=288`, both survived a load/re-save unchanged, under
+  `RecAudioEncoder=ffmpeg_opus` with `RecTracks=1` — OBS reads them back without resetting to 160.
+
+Seeding invalid steps (`111`/`222`/`333`/`444`) did NOT round-trip either key, which is consistent
+with OBS's UI constraining the value to its bitrate-step lists rather than any integer — consumers
+should pick a step OBS offers (160 default; e.g. 192/256/288). This module renders both keys at
+`audioTrackBitrate`, since OBS writes the pair together and `RecTracks=1` makes track 1 the
+recorded track; `checks/config-rendering.nix` asserts both at a non-default value.
+
 ## What did NOT come back confirmed
 
 Stated here rather than silently omitted, because absence-of-evidence is a genuinely different

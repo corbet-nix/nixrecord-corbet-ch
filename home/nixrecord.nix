@@ -133,6 +133,8 @@ let
       RecEncoder=${codecEncoderId.${p.codec}}
       RecAudioEncoder=${audioEncoderId.${p.audioCodec}}
       RecTracks=1
+      FFABitrate=${toString p.audioTrackBitrate}
+      Track1Bitrate=${toString p.audioTrackBitrate}
     ''
     + lib.optionalString (p.outputDirectory != null) "RecFilePath=${p.outputDirectory}\n";
 
@@ -488,7 +490,12 @@ let
       audioTrackBitrate = mkOption {
         type = types.ints.positive;
         default = 160;
-        description = "Kbps for the recorded audio track. 160 is a reasonable, commonly-used default for either codec at this default.";
+        description = ''
+          Kbps for the recorded audio track, rendered as `FFABitrate` and `Track1Bitrate` in the
+          `[AdvOut]` section of `basic.ini` (both at this value — OBS writes the pair together, and
+          `RecTracks=1` means track 1 is the recorded track). 160 is a reasonable, commonly-used
+          default for either codec at this default.
+        '';
       };
 
       # NO `sources`/`layout` HERE — see the comment above `profileType` for why: this module has

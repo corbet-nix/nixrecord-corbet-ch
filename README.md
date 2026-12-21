@@ -41,7 +41,7 @@ The shared `enable` and `package` options are declared as `nixrecord.enable` / `
 | `programs.nixrecord.profiles.<name>.container` | `enum [ "mkv" "mp4" "mov" "fragmented_mp4" ]` | `"mkv"` | `RecFormat2` container. |
 | `programs.nixrecord.profiles.<name>.outputDirectory` | `nullOr str` | `null` | `RecFilePath`; omitted when null, leaving OBS's own default in effect. |
 | `programs.nixrecord.profiles.<name>.audioCodec` | `enum [ "opus" "aac" ]` | `"opus"` | `RecAudioEncoder` value. |
-| `programs.nixrecord.profiles.<name>.audioTrackBitrate` | `ints.positive` | `160` | Audio bitrate in Kbps. Declared but not currently written by any renderer. |
+| `programs.nixrecord.profiles.<name>.audioTrackBitrate` | `ints.positive` | `160` | Audio bitrate in Kbps; rendered as `FFABitrate` and `Track1Bitrate` in the `[AdvOut]` section of `basic.ini`. |
 | `programs.nixrecord.encoder.device` | `nullOr str` | `null` | `device` in `recordEncoder.json` for hardware codecs; omitted for `software` and when null. |
 | `programs.nixrecord.audio.sink` | `nullOr str` | `null` | PipeWire/PulseAudio node name pinned as `device_id` for desktop audio. When null and `followSystemDefault` is false, no desktop-audio source is rendered. |
 | `programs.nixrecord.audio.micSink` | `nullOr str` | `null` | Node name pinned for microphone/input capture. When null and `followSystemDefault` is false, no microphone source is rendered. |
@@ -107,7 +107,7 @@ For every profile `<name>` and every fallback profile `<name>-fallback-<codec>`,
 - `obs-studio/basic/profiles/<name>/recordEncoder.json`
 - `obs-studio/basic/scenes/<name>.json`
 
-`basic.ini` contains the canvas size for both base and output, `FPSType=0` with the selected `FPSCommon`, `RecFormat2` from `container`, `RecAudioEncoder` from `audioCodec`, and `RecTracks=1`. `RecFilePath` is written only when `outputDirectory` is set.
+`basic.ini` contains the canvas size for both base and output, `FPSType=0` with the selected `FPSCommon`, `RecFormat2` from `container`, `RecAudioEncoder` from `audioCodec`, `RecTracks=1`, and `FFABitrate`/`Track1Bitrate` from `audioTrackBitrate`. `RecFilePath` is written only when `outputDirectory` is set.
 
 `recordEncoder.json` contains `rate_control`, `keyint_sec`, and `bitrate` for `CBR`/`VBR`; `preset` is added when `encoderPreset` is set, and `device` is added for non-`software` codecs when `encoder.device` is set.
 
@@ -289,7 +289,7 @@ The checks are run with `nix flake check` from the repository root. In CI, `.ci/
 ## Limitations
 
 - No video capture source option exists. `programs.nixrecord.profiles.<name>` has no `sources` or `layout` option; each generated scene collection has one scene named `Scene` whose item list is empty, plus any configured audio sources.
-- `programs.nixrecord.profiles.<name>.audioTrackBitrate` is declared but is not read by the current renderers.
+- `programs.nixrecord.profiles.<name>.audioTrackBitrate` renders as `FFABitrate` and `Track1Bitrate` in the `[AdvOut]` section of `basic.ini`; only track 1 is modeled, matching `RecTracks=1`.
 - No check launches OBS. The rendered file format was checked against a real OBS Studio binary and recorded in `studies/obs-config-ground-truth.md`; `experiments/obs-headless-probe.sh` reproduces the headless round-trip procedure.
 - The cluster module declares applications into the nixk3s grammar. It does not deploy them.
 - Values in `examples/all/values.nix` are invented placeholders, not a deployment.
